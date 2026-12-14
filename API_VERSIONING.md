@@ -40,19 +40,29 @@ meeting media.
   videoserver data packet on topic `carbonio.moderation`:
   `{"type":"handLowered","moderatorId":"<uuid>"}`. `424 Failed Dependency` when the participant is
   not connected to the videoserver room or the update fails.
+- **API**: Every start of a meeting opens a new videoserver room named with a random UUID (the
+  session room); the `MediaConnection` token names it, never the meeting id, and a restarted meeting
+  gets a new room and needs a new token. `424 Failed Dependency` from `/media/connection` also when an
+  active meeting has no session room (started before this version).
 - **API**: POST `/meetings/{meetingId}/kick` and `/meetings/{meetingId}/stop` (and the other ways a
-  meeting stops) send their event first and remove the participant or close the media room on the
-  videoserver about 1.5 seconds later, so the client can leave on its own. A failure of that removal
-  is logged and no longer turns the response into `424 Failed Dependency`. Stopping a meeting also
-  revokes the videoserver tokens of everyone who was in it, unless they joined it again: a client
-  must ask `GET /meetings/{meetingId}/media/connection` for a new token after a restart.
+  meeting stops) send their event, then at once remove the participant from the videoserver room,
+  revoking their tokens, or delete the room. A failure of that removal is logged and no longer turns
+  the response into `424 Failed Dependency`.
+- **Presence**: Meeting presence follows the videoserver. A participant leaves the meeting
+  (`MeetingParticipantLeft`, reason `LEFT`) when they leave the videoserver room, including after
+  the videoserver gives up on a lost connection, or when they have not been connected to it for about
+  60 to 80 seconds (never connected, or a missed notification). Closing the `/events` WebSocket no
+  longer removes a meeting participant after 30 seconds.
+- **API (internal)**: Added POST `/videoserver/webhooks`, called only by the videoserver with a
+  LiveKit webhook: `Authorization` carries a JWT signed with the videoserver API key, whose `sha256`
+  claim is the hash of the body; anything else gets `401 Unauthorized`. Not part of the client API.
 - **WebSocket (outbound)**: Removed `MeetingAudioAnswered`, `MeetingSdpOffered`,
   `MeetingSdpAnswered`, `MeetingParticipantTalking`, `MeetingParticipantSubscribed`,
   `MeetingParticipantUplinkStatusChanged`, `MeetingAudioStreamChanged`, `MeetingMediaStreamChanged`,
   `MeetingParticipantHandRaised` and `MeetingParticipantHandRaisedList`: the videoserver provides
   these to the client.
-- **WebSocket (inbound)**: Removed the `UplinkStatusUpdate` frame (now ignored). `IceRestart`
-  keeps its meaning: it re-binds the meeting participant to the new events socket.
+- **WebSocket (inbound)**: Removed the `UplinkStatusUpdate` and `IceRestart` frames (now ignored):
+  a meeting participant keeps their seat through the videoserver connection, not the events socket.
 
 ---
 

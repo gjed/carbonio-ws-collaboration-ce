@@ -545,8 +545,8 @@ The `type` field is case-insensitive: `ping`, `PING`, and `Ping` are all accepte
 
 ### IceRestart
 
-Sent by the client when it needs to restart the ICE negotiation for a meeting session (e.g. after
-a network change). Triggers a new WebRTC negotiation for the affected meeting.
+Ignored since version 1.7.0. Older clients send it after a network change to keep their meeting
+seat; meeting presence now follows the videoserver connection.
 
 ```json
 {

@@ -23,13 +23,13 @@
   never the injected client field directly (only `probeTargets()` may); `VideoServerServiceImplTest` enforces this.
   Only a meeting start picks a node (`clientForNewMeeting`): a connection request for a meeting without one fails
   (424), because it was stopped meanwhile.
-- Kick and meeting stop send their WSC event first. The LiveKit `RemoveParticipant`/`DeleteRoom` runs
-  `DeferredVideoServerCalls.GRACE` (1.5 s) later, on the node captured at action time, and is skipped if the user
-  joined again or the meeting restarted on that node. A stop also removes every participant of the stopped meeting
-  who has not joined it again, after the `DeleteRoom`. Each removal revokes the user's tokens issued up to the end
-  of the second it runs in, not up to the action time (a client still connected during the grace can get a
-  refreshed token from LiveKit), on every node of `revocationTargets`. ITs wait for it with
-  `DrainableDeferredVideoServerCalls.awaitIdle()`; `VideoServerExtension` drains it after every test.
+- Every meeting start opens a LiveKit room named with a random UUID stored in `MEETING.SESSION_ROOM` (cleared at
+  stop); every meeting-scoped LiveKit call uses it (`sessionRoomOf`), only the meeting start's `CreateRoom` carries
+  metadata (`{"meetingId":...}`, LiveKit overwrites the metadata of an existing room). Kick and stop send their
+  WSC event, then call `RemoveParticipant`/`DeleteRoom` at once. Presence comes from LiveKit webhooks
+  (`VideoServerWebhookApi`, verified by `LiveKitWebhookVerifier`) and `VideoServerPresence` (20 s reconciliation
+  with `ListParticipants`, removal after 60 s of absence); a removal is a conditional delete on the participant's
+  `UPDATED_AT`, so a participant who joined again after that connection is kept.
 
 ## Framework
 
