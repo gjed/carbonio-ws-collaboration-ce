@@ -321,7 +321,7 @@ List of third-party dependencies grouped by their license type.
         * Google Guice - Core Library (com.google.inject:guice:7.0.0 - https://github.com/google/guice/guice)
         * Guava InternalFutureFailureAccess and InternalFutures (com.google.guava:failureaccess:1.0.1 - https://github.com/google/guava/failureaccess)
         * Guava ListenableFuture only (com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava - https://github.com/google/guava/listenablefuture)
-        * HikariCP (com.zaxxer:HikariCP:6.3.3 - https://github.com/brettwooldridge/HikariCP)
+        * HikariCP (com.zaxxer:HikariCP:7.1.0 - https://github.com/brettwooldridge/HikariCP)
         * IntelliJ IDEA Annotations (org.jetbrains:annotations:13.0 - http://www.jetbrains.org)
         * J2ObjC Annotations (com.google.j2objc:j2objc-annotations:1.3 - https://github.com/google/j2objc/)
         * Jackson datatype: Guava (com.fasterxml.jackson.datatype:jackson-datatype-guava:2.12.0 - https://github.com/FasterXML/jackson-datatypes-collections)

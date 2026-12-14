@@ -83,7 +83,7 @@ SPDX-License-Identifier: AGPL-3.0-only
         <io.ebean.version>15.11.0</io.ebean.version>
         <!-- Database -->
         <org.flywaydb.version>10.22.0</org.flywaydb.version>
-        <com.zaxxer.HikariCP.version>6.3.3</com.zaxxer.HikariCP.version>
+        <com.zaxxer.HikariCP.version>7.1.0</com.zaxxer.HikariCP.version>
         <org.postgresql.version>42.7.11</org.postgresql.version>
         <!-- Logging -->
         <org.slf4j-api.version>2.0.20</org.slf4j-api.version>
