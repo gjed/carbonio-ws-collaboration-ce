@@ -21,6 +21,8 @@
   hooks and extend `ExtensionModule`. Keep public classes, protected hooks and extension modules backward compatible.
 - Meeting-scoped LiveKit calls in `VideoServerServiceImpl` must go through `clientOf` / `clientForNewMeeting`,
   never the injected client field directly (only `probeTargets()` may); `VideoServerServiceImplTest` enforces this.
+  Only a meeting start picks a node (`clientForNewMeeting`): a connection request for a meeting without one fails
+  (424), because it was stopped meanwhile.
 - Kick and meeting stop send their WSC event first. The LiveKit `RemoveParticipant`/`DeleteRoom` runs
   `DeferredVideoServerCalls.GRACE` (1.5 s) later, on the node captured at action time, and is skipped if the user
   joined again or the meeting restarted on that node. ITs wait for it with

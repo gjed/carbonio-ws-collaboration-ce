@@ -325,7 +325,17 @@ class VideoServerServiceImplTest {
         assertEquals(USER, claims.get("sub").asText());
         assertEquals(MEETING, claims.get("video").get("room").asText());
         assertTrue(claims.get("video").get("roomJoin").asBoolean());
-        assertEquals(List.of("afterMeetingStarted:meetingNode"), hooks);
+        assertTrue(hooks.isEmpty());
+      }
+
+      @Test
+      void meetingWithoutANode_givesNoToken_andPicksNoNode() {
+        nodeOfTheMeeting = Optional.empty();
+
+        assertThrows(VideoServerException.class, () -> service.getConnection(USER, MEETING));
+
+        verifyNoInteractions(meetingNode, newNode);
+        assertTrue(hooks.isEmpty());
       }
 
       @Test

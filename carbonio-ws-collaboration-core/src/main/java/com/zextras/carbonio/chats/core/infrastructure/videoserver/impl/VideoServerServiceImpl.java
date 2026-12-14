@@ -97,7 +97,13 @@ public class VideoServerServiceImpl implements VideoServerService {
 
   @Override
   public VideoServerConnection getConnection(String userId, String meetingId) {
-    VideoServerClient client = openRoom(meetingId);
+    VideoServerClient client =
+        clientOf(meetingId)
+            .orElseThrow(
+                () ->
+                    new VideoServerException(
+                        "No video server is serving the meeting " + meetingId));
+    client.createRoom(meetingId);
     return new VideoServerConnection(
         connectionPath(meetingId, client), accessTokens.participantToken(userId, meetingId));
   }
@@ -195,7 +201,7 @@ public class VideoServerServiceImpl implements VideoServerService {
     return videoServerClient;
   }
 
-  /** Called every time the room is opened (meeting start and each connection request). */
+  /** Called when a meeting starts, after its room is open on the chosen node. */
   protected void afterMeetingStarted(String meetingId, VideoServerClient client) {}
 
   protected void afterMeetingStopped(String meetingId) {}
