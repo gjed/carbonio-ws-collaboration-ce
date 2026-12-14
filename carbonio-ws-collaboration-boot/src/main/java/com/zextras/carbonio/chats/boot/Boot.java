@@ -11,10 +11,10 @@ import com.zextras.carbonio.chats.core.config.ConfigName;
 import com.zextras.carbonio.chats.core.config.ServerConfiguration;
 import com.zextras.carbonio.chats.core.exception.InternalErrorException;
 import com.zextras.carbonio.chats.core.infrastructure.authentication.AuthenticationService;
-import com.zextras.carbonio.chats.core.infrastructure.videoserver.DeferredVideoServerCalls;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerHealthProbe;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
 import com.zextras.carbonio.chats.core.service.impl.StaleParticipantCleanupJob;
+import com.zextras.carbonio.chats.core.service.impl.VideoServerPresence;
 import com.zextras.carbonio.chats.core.web.security.EventsWebSocketAuthenticationFilter;
 import com.zextras.carbonio.chats.core.web.socket.EventListener;
 import com.zextras.carbonio.chats.core.web.socket.EventsWebSocketEndpointConfigurator;
@@ -49,7 +49,7 @@ public class Boot {
   private final EventListener eventListener;
   private final VideoServerHealthProbe videoServerHealthProbe;
   private final StaleParticipantCleanupJob staleParticipantCleanupJob;
-  private final DeferredVideoServerCalls deferredVideoServerCalls;
+  private final VideoServerPresence videoServerPresence;
   private final AppConfig appConfig;
 
   @Inject
@@ -63,7 +63,7 @@ public class Boot {
       EventListener eventListener,
       VideoServerHealthProbe videoServerHealthProbe,
       StaleParticipantCleanupJob staleParticipantCleanupJob,
-      DeferredVideoServerCalls deferredVideoServerCalls,
+      VideoServerPresence videoServerPresence,
       AppConfig appConfig) {
     this.serverConfiguration = serverConfiguration;
     this.resteasyListener = resteasyListener;
@@ -74,7 +74,7 @@ public class Boot {
     this.eventListener = eventListener;
     this.videoServerHealthProbe = videoServerHealthProbe;
     this.staleParticipantCleanupJob = staleParticipantCleanupJob;
-    this.deferredVideoServerCalls = deferredVideoServerCalls;
+    this.videoServerPresence = videoServerPresence;
     this.appConfig = appConfig;
   }
 
@@ -125,6 +125,7 @@ public class Boot {
 
     server.start();
     staleParticipantCleanupJob.start();
+    videoServerPresence.start();
     SystemdNotify.ready("ws-collaboration ready");
 
     Runtime.getRuntime()
@@ -132,7 +133,6 @@ public class Boot {
             new Thread(
                 () -> {
                   try {
-                    deferredVideoServerCalls.flush(DeferredVideoServerCalls.SHUTDOWN_BUDGET);
                     hikariDataSource.close();
                     ChatsLogger.info("Shutting down server...");
                     server.stop();

@@ -29,10 +29,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zextras.carbonio.chats.core.annotations.UnitTest;
 import com.zextras.carbonio.chats.core.data.entity.Meeting;
-import com.zextras.carbonio.chats.core.data.entity.Participant;
 import com.zextras.carbonio.chats.core.exception.VideoServerException;
 import com.zextras.carbonio.chats.core.exception.VideoServerUnreachableException;
-import com.zextras.carbonio.chats.core.infrastructure.videoserver.DeferredVideoServerCalls;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerClient;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerConfig;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerConnection;
@@ -43,11 +41,9 @@ import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.LiveKitAc
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.VideoServerServiceImpl;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
 import com.zextras.carbonio.chats.core.repository.MeetingRepository;
-import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -55,12 +51,10 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.slf4j.LoggerFactory;
 
@@ -68,10 +62,8 @@ import org.slf4j.LoggerFactory;
 class VideoServerServiceImplTest {
 
   private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
-  private static final OffsetDateTime STOPPED_SESSION =
-      OffsetDateTime.parse("2026-12-11T09:00:00Z");
-  private static final OffsetDateTime NEW_SESSION = OffsetDateTime.parse("2026-12-11T10:00:01Z");
   private static final String MEETING = "3a7f5a0e-1a2b-4c3d-8e9f-001122334455";
+  private static final String ROOM = "5c1d2e3f-4a5b-4c6d-8e7f-00000000aaaa";
   private static final String USER = "9b2e1f30-0000-4000-8000-000000000001";
   private static final String OTHER_USER = "9b2e1f30-0000-4000-8000-000000000002";
   private static final Instant CUTOFF = NOW.plusSeconds(1);
@@ -82,8 +74,6 @@ class VideoServerServiceImplTest {
   private final VideoServerClient injectedClient = mock(VideoServerClient.class, "injected");
   private final VideoServerMonitor monitor = mock(VideoServerMonitor.class);
   private final MeetingRepository meetingRepository = mock(MeetingRepository.class);
-  private final ParticipantRepository participantRepository = mock(ParticipantRepository.class);
-  private final ScheduledExecutorService scheduler = mock(ScheduledExecutorService.class);
   private final List<String> hooks = new ArrayList<>();
   private Optional<VideoServerClient> nodeOfTheMeeting = Optional.of(meetingNode);
   private Instant now = NOW;
@@ -110,14 +100,14 @@ class VideoServerServiceImplTest {
             return now;
           }
         };
+    meetingState(true, ROOM);
     service =
         new VideoServerServiceImpl(
             injectedClient,
             monitor,
             new LiveKitAccessTokens(config, objectMapper, clock),
             meetingRepository,
-            participantRepository,
-            new DeferredVideoServerCalls(scheduler, DeferredVideoServerCalls.GRACE) {},
+            objectMapper,
             clock) {
           @Override
           protected Optional<VideoServerClient> clientOf(String meetingId) {
@@ -142,15 +132,21 @@ class VideoServerServiceImplTest {
         };
   }
 
-  private Runnable deferredCall() {
-    ArgumentCaptor<Runnable> call = ArgumentCaptor.forClass(Runnable.class);
-    verify(scheduler).schedule(call.capture(), eq(1500L), eq(TimeUnit.MILLISECONDS));
-    return call.getValue();
+  private void meetingState(boolean active, String sessionRoom) {
+    when(meetingRepository.getById(MEETING))
+        .thenReturn(
+            Optional.of(Meeting.create().id(MEETING).active(active).sessionRoom(sessionRoom)));
   }
 
-  private void meetingState(boolean active, OffsetDateTime startedAt) {
-    when(meetingRepository.getById(MEETING))
-        .thenReturn(Optional.of(Meeting.create().id(MEETING).active(active).startedAt(startedAt)));
+  private static ListAppender<ILoggingEvent> captureLogs() {
+    ListAppender<ILoggingEvent> logs = new ListAppender<>();
+    logs.start();
+    ((Logger) LoggerFactory.getLogger(ChatsLogger.class)).addAppender(logs);
+    return logs;
+  }
+
+  private static void stopCapturing(ListAppender<ILoggingEvent> logs) {
+    ((Logger) LoggerFactory.getLogger(ChatsLogger.class)).detachAppender(logs);
   }
 
   @Nested
@@ -165,10 +161,10 @@ class VideoServerServiceImplTest {
     class StartMeeting {
 
       @Test
-      void createsTheRoomOnTheMeetingNode() {
-        service.startMeeting(MEETING);
+      void createsTheSessionRoomOnTheMeetingNode_withTheMeetingIdInItsMetadata() {
+        service.startMeeting(MEETING, ROOM);
 
-        verify(meetingNode).createRoom(MEETING);
+        verify(meetingNode).createRoom(ROOM, "{\"meetingId\":\"" + MEETING + "\"}");
         assertEquals(List.of("afterMeetingStarted:meetingNode"), hooks);
       }
 
@@ -176,17 +172,19 @@ class VideoServerServiceImplTest {
       void meetingWithoutANode_isOpenedOnANewNode() {
         nodeOfTheMeeting = Optional.empty();
 
-        service.startMeeting(MEETING);
+        service.startMeeting(MEETING, ROOM);
 
-        verify(newNode).createRoom(MEETING);
+        verify(newNode).createRoom(ROOM, "{\"meetingId\":\"" + MEETING + "\"}");
         assertEquals(List.of("clientForNewMeeting", "afterMeetingStarted:newNode"), hooks);
       }
 
       @Test
       void failingRoomCreation_failsTheStart() {
-        doThrow(new VideoServerUnreachableException("down")).when(meetingNode).createRoom(MEETING);
+        doThrow(new VideoServerUnreachableException("down"))
+            .when(meetingNode)
+            .createRoom(eq(ROOM), any());
 
-        assertThrows(VideoServerException.class, () -> service.startMeeting(MEETING));
+        assertThrows(VideoServerException.class, () -> service.startMeeting(MEETING, ROOM));
         assertTrue(hooks.isEmpty());
       }
     }
@@ -195,193 +193,81 @@ class VideoServerServiceImplTest {
     class StopMeeting {
 
       @Test
-      void forgetsTheNodeAtOnce_butDeletesTheRoomOnlyAfterTheGrace() {
-        meetingState(true, STOPPED_SESSION);
-
-        service.stopMeeting(MEETING, List.of(USER));
-
-        assertEquals(List.of("afterMeetingStopped"), hooks);
-        verify(meetingNode, never()).deleteRoom(any());
+      void deletesTheSessionRoomAtOnce_thenForgetsTheNode_revokingNoTokens() {
         meetingState(false, null);
-        when(meetingNode.deleteRoom(MEETING)).thenReturn(true);
-        deferredCall().run();
-        verify(meetingNode).deleteRoom(MEETING);
-      }
+        when(meetingNode.deleteRoom(ROOM)).thenReturn(true);
 
-      @Test
-      void calledAfterTheMeetingWasDeactivated_deletesTheRoom() {
-        meetingState(false, null);
+        service.stopMeeting(MEETING, ROOM);
 
-        service.stopMeeting(MEETING, List.of(USER));
-        deferredCall().run();
-
-        verify(meetingNode).deleteRoom(MEETING);
-      }
-
-      @Test
-      void meetingDeletedMeanwhile_deletesTheRoom() {
-        meetingState(true, STOPPED_SESSION);
-        service.stopMeeting(MEETING, List.of(USER));
-        when(meetingRepository.getById(MEETING)).thenReturn(Optional.empty());
-
-        deferredCall().run();
-
-        verify(meetingNode).deleteRoom(MEETING);
-      }
-
-      @Test
-      void sameSessionStillActive_isNotARestart_soTheRoomIsDeleted() {
-        meetingState(true, STOPPED_SESSION);
-
-        service.stopMeeting(MEETING, List.of(USER));
-        deferredCall().run();
-
-        verify(meetingNode).deleteRoom(MEETING);
-      }
-
-      @Test
-      void meetingRestartedWithinTheGrace_onTheSameNode_keepsItsNewRoom() {
-        meetingState(false, null);
-        service.stopMeeting(MEETING, List.of(USER));
-        meetingState(true, NEW_SESSION);
-
-        deferredCall().run();
-
-        verify(meetingNode, never()).deleteRoom(any());
-      }
-
-      @Test
-      void meetingRestartedWithinTheGrace_afterAStopThatSawTheOldSession_keepsItsNewRoom() {
-        meetingState(true, STOPPED_SESSION);
-        service.stopMeeting(MEETING, List.of(USER));
-        meetingState(true, NEW_SESSION);
-
-        deferredCall().run();
-
-        verify(meetingNode, never()).deleteRoom(any());
-      }
-
-      @Test
-      void meetingRestartedWithinTheGrace_onAnotherNode_stillDeletesTheOldRoom() {
-        meetingState(false, null);
-        service.stopMeeting(MEETING, List.of(USER));
-        meetingState(true, NEW_SESSION);
-        nodeOfTheMeeting = Optional.of(newNode);
-
-        deferredCall().run();
-
-        verify(meetingNode).deleteRoom(MEETING);
-        verifyNoInteractions(newNode);
-      }
-
-      @Test
-      void roomAlreadyGone_isNotAnError() {
-        meetingState(false, null);
-        when(meetingNode.deleteRoom(MEETING)).thenReturn(false);
-
-        service.stopMeeting(MEETING, List.of(USER));
-
-        assertDoesNotThrow(() -> deferredCall().run());
-      }
-
-      @Test
-      void unreachableNode_neverFailsTheStop() {
-        meetingState(false, null);
-        when(meetingNode.deleteRoom(MEETING))
-            .thenThrow(new VideoServerUnreachableException("down"));
-
-        assertDoesNotThrow(() -> service.stopMeeting(MEETING, List.of(USER)));
-        assertDoesNotThrow(() -> deferredCall().run());
+        verify(meetingNode).deleteRoom(ROOM);
+        verifyNoMoreInteractions(meetingNode);
         assertEquals(List.of("afterMeetingStopped"), hooks);
       }
 
       @Test
-      void rejectedDeletion_neverFailsTheStop() {
-        meetingState(false, null);
-        when(meetingNode.deleteRoom(MEETING)).thenThrow(new VideoServerException("rejected"));
+      void meetingStartedBeforeSessionRooms_deletesTheRoomNamedAfterTheMeeting() {
+        service.stopMeeting(MEETING, null);
 
-        assertDoesNotThrow(() -> service.stopMeeting(MEETING, List.of(USER)));
-        assertDoesNotThrow(() -> deferredCall().run());
-        assertEquals(List.of("afterMeetingStopped"), hooks);
-      }
-
-      @Test
-      void afterDeletingTheRoom_revokesTheTokensOfEveryParticipant_upToTheSecondOfTheCall() {
-        meetingState(true, STOPPED_SESSION);
-        service.stopMeeting(MEETING, List.of(USER, OTHER_USER));
-        verify(meetingNode, never()).removeParticipant(any(), any(), any());
-        meetingState(false, null);
-        when(meetingNode.deleteRoom(MEETING)).thenReturn(true);
-        now = NOW.plusMillis(1700);
-
-        deferredCall().run();
-
-        InOrder closing = inOrder(meetingNode);
-        closing.verify(meetingNode).deleteRoom(MEETING);
-        closing.verify(meetingNode).removeParticipant(MEETING, USER, NOW.plusSeconds(2));
-        closing.verify(meetingNode).removeParticipant(MEETING, OTHER_USER, NOW.plusSeconds(2));
+        verify(meetingNode).deleteRoom(MEETING);
         verifyNoMoreInteractions(meetingNode);
       }
 
       @Test
-      void meetingRestartedWithinTheGrace_removesOnlyWhoDidNotJoinItAgain() {
-        meetingState(true, STOPPED_SESSION);
-        service.stopMeeting(MEETING, List.of(USER, OTHER_USER));
-        meetingState(true, NEW_SESSION);
-        when(participantRepository.getById(MEETING, USER))
-            .thenReturn(Optional.of(Participant.create(Meeting.create().id(MEETING), USER)));
+      void meetingDeletedMeanwhile_stillDeletesTheRoomItWasGiven() {
+        when(meetingRepository.getById(MEETING)).thenReturn(Optional.empty());
 
-        deferredCall().run();
+        service.stopMeeting(MEETING, ROOM);
 
-        verify(meetingNode, never()).deleteRoom(any());
-        verify(meetingNode).removeParticipant(MEETING, OTHER_USER, CUTOFF);
-        verify(meetingNode, never()).removeParticipant(eq(MEETING), eq(USER), any());
+        verify(meetingNode).deleteRoom(ROOM);
       }
 
       @Test
-      void failedDeletion_stillRevokesTheTokens() {
-        meetingState(false, null);
-        when(meetingNode.deleteRoom(MEETING)).thenThrow(new VideoServerException("rejected"));
-        service.stopMeeting(MEETING, List.of(USER));
+      void roomAlreadyGone_isNotAnError() {
+        when(meetingNode.deleteRoom(ROOM)).thenReturn(false);
 
-        assertDoesNotThrow(() -> deferredCall().run());
-
-        verify(meetingNode).removeParticipant(MEETING, USER, CUTOFF);
+        assertDoesNotThrow(() -> service.stopMeeting(MEETING, ROOM));
+        assertEquals(List.of("afterMeetingStopped"), hooks);
       }
 
       @Test
-      void rejectedRevocation_doesNotStopTheOthers() {
-        meetingState(false, null);
-        doThrow(new VideoServerException("rejected"))
+      void unreachableNode_neverFailsTheStop() {
+        doThrow(new VideoServerUnreachableException("down")).when(meetingNode).deleteRoom(ROOM);
+
+        assertDoesNotThrow(() -> service.stopMeeting(MEETING, ROOM));
+        assertEquals(List.of("afterMeetingStopped"), hooks);
+      }
+
+      @Test
+      void rejectedDeletion_neverFailsTheStop_andIsLoggedWithItsCode() {
+        doThrow(
+                new VideoServerException(
+                    "Videoserver DeleteRoom failed with status 403 (permission_denied): no"))
             .when(meetingNode)
-            .removeParticipant(MEETING, USER, CUTOFF);
-        service.stopMeeting(MEETING, List.of(USER, OTHER_USER));
+            .deleteRoom(ROOM);
+        ListAppender<ILoggingEvent> logs = captureLogs();
+        try {
+          assertDoesNotThrow(() -> service.stopMeeting(MEETING, ROOM));
+        } finally {
+          stopCapturing(logs);
+        }
 
-        assertDoesNotThrow(() -> deferredCall().run());
-
-        verify(meetingNode).removeParticipant(MEETING, OTHER_USER, CUTOFF);
-      }
-
-      @Test
-      void unreachableNode_isNotAskedForTheOtherRevocations() {
-        meetingState(false, null);
-        doThrow(new VideoServerUnreachableException("down"))
-            .when(meetingNode)
-            .removeParticipant(MEETING, USER, CUTOFF);
-        service.stopMeeting(MEETING, List.of(USER, OTHER_USER));
-
-        assertDoesNotThrow(() -> deferredCall().run());
-
-        verify(meetingNode, never()).removeParticipant(MEETING, OTHER_USER, CUTOFF);
+        ILoggingEvent log = logs.list.getLast();
+        assertEquals(Level.WARN, log.getLevel());
+        assertEquals(
+            "Deletion of videoserver room "
+                + ROOM
+                + " failed: Videoserver DeleteRoom failed with status 403 (permission_denied): no",
+            log.getFormattedMessage());
+        assertEquals(List.of("afterMeetingStopped"), hooks);
       }
 
       @Test
       void meetingWithoutANode_onlyForgetsIt() {
         nodeOfTheMeeting = Optional.empty();
 
-        service.stopMeeting(MEETING, List.of(USER));
+        service.stopMeeting(MEETING, ROOM);
 
-        verifyNoInteractions(meetingNode, newNode, scheduler);
+        verifyNoInteractions(meetingNode, newNode);
         assertEquals(List.of("afterMeetingStopped"), hooks);
       }
     }
@@ -390,18 +276,37 @@ class VideoServerServiceImplTest {
     class GetConnection {
 
       @Test
-      void opensTheRoom_andReturnsThePathAndAParticipantToken() throws Exception {
+      void ensuresTheSessionRoomWithoutTouchingItsMetadata_andReturnsAToken() throws Exception {
         VideoServerConnection connection = service.getConnection(USER, MEETING);
 
-        verify(meetingNode).createRoom(MEETING);
+        verify(meetingNode).createRoom(ROOM, null);
         assertEquals("/services/videoserver", connection.path());
         JsonNode claims =
             objectMapper.readTree(
                 Base64.getUrlDecoder().decode(connection.token().split("\\.")[1]));
         assertEquals(USER, claims.get("sub").asText());
-        assertEquals(MEETING, claims.get("video").get("room").asText());
+        assertEquals(ROOM, claims.get("video").get("room").asText());
         assertTrue(claims.get("video").get("roomJoin").asBoolean());
         assertTrue(hooks.isEmpty());
+      }
+
+      @Test
+      void meetingWithoutASessionRoom_givesNoToken_andPicksNoRoom() {
+        meetingState(true, null);
+
+        VideoServerException error =
+            assertThrows(VideoServerException.class, () -> service.getConnection(USER, MEETING));
+
+        assertEquals("The meeting " + MEETING + " has no videoserver room", error.getDebugInfo());
+        verifyNoInteractions(meetingNode, newNode);
+      }
+
+      @Test
+      void inactiveMeeting_givesNoToken() {
+        meetingState(false, ROOM);
+
+        assertThrows(VideoServerException.class, () -> service.getConnection(USER, MEETING));
+        verifyNoInteractions(meetingNode, newNode);
       }
 
       @Test
@@ -416,7 +321,7 @@ class VideoServerServiceImplTest {
 
       @Test
       void roomThatCannotBeOpened_givesNoToken() {
-        doThrow(new VideoServerException("rejected")).when(meetingNode).createRoom(MEETING);
+        doThrow(new VideoServerException("rejected")).when(meetingNode).createRoom(ROOM, null);
 
         assertThrows(VideoServerException.class, () -> service.getConnection(USER, MEETING));
       }
@@ -426,17 +331,17 @@ class VideoServerServiceImplTest {
     class DestroyMeetingParticipant {
 
       @Test
-      void removesTheParticipant_revokingTokensIssuedBeforeNow() {
+      void removesTheParticipantFromTheSessionRoom_revokingTokensIssuedBeforeNow() {
         service.destroyMeetingParticipant(USER, MEETING);
 
-        verify(meetingNode).removeParticipant(MEETING, USER, NOW);
+        verify(meetingNode).removeParticipant(ROOM, USER, NOW);
       }
 
       @Test
       void unreachableNode_doesNotBlockTheRemoval() {
         doThrow(new VideoServerUnreachableException("down"))
             .when(meetingNode)
-            .removeParticipant(MEETING, USER, NOW);
+            .removeParticipant(ROOM, USER, NOW);
 
         assertDoesNotThrow(() -> service.destroyMeetingParticipant(USER, MEETING));
       }
@@ -447,15 +352,12 @@ class VideoServerServiceImplTest {
                 new VideoServerException(
                     "Videoserver RemoveParticipant failed with status 401 (unauthenticated): bad"))
             .when(meetingNode)
-            .removeParticipant(MEETING, USER, NOW);
-        Logger logger = (Logger) LoggerFactory.getLogger(ChatsLogger.class);
-        ListAppender<ILoggingEvent> logs = new ListAppender<>();
-        logs.start();
-        logger.addAppender(logs);
+            .removeParticipant(ROOM, USER, NOW);
+        ListAppender<ILoggingEvent> logs = captureLogs();
         try {
           assertDoesNotThrow(() -> service.destroyMeetingParticipant(USER, MEETING));
         } finally {
-          logger.detachAppender(logs);
+          stopCapturing(logs);
         }
 
         ILoggingEvent log = logs.list.getLast();
@@ -465,7 +367,7 @@ class VideoServerServiceImplTest {
                 "Removal of participant %s from videoserver room %s failed, they leave the meeting"
                     + " anyway: Videoserver RemoveParticipant failed with status 401"
                     + " (unauthenticated): bad",
-                USER, MEETING),
+                USER, ROOM),
             log.getFormattedMessage());
       }
 
@@ -477,64 +379,66 @@ class VideoServerServiceImplTest {
 
         verifyNoInteractions(meetingNode, newNode);
       }
+
+      @Test
+      void meetingWithoutASessionRoom_callsNothing() {
+        meetingState(true, null);
+
+        service.destroyMeetingParticipant(USER, MEETING);
+
+        verifyNoInteractions(meetingNode, newNode);
+      }
     }
 
     @Nested
     class KickMeetingParticipant {
 
       @Test
-      void callsNothingAtOnce_thenRemovesAfterTheGrace_revokingTokensUpToTheSecondOfTheRemoval() {
+      void removesAtOnce_revokingTokensUpToTheEndOfTheCurrentSecond() {
+        now = NOW.plusMillis(700);
+
         service.kickMeetingParticipant(USER, MEETING);
 
-        verifyNoInteractions(meetingNode);
-        now = NOW.plusMillis(1700);
-        when(participantRepository.getById(MEETING, USER)).thenReturn(Optional.empty());
-        deferredCall().run();
-        verify(meetingNode).removeParticipant(MEETING, USER, NOW.plusSeconds(2));
+        verify(meetingNode).removeParticipant(ROOM, USER, CUTOFF);
         verifyNoMoreInteractions(meetingNode);
       }
 
       @Test
-      void userWhoJoinedAgainWithinTheGrace_keepsTheNewConnectionAndToken() {
-        service.kickMeetingParticipant(USER, MEETING);
-        when(participantRepository.getById(MEETING, USER))
-            .thenReturn(Optional.of(Participant.create(Meeting.create().id(MEETING), USER)));
-
-        deferredCall().run();
-
-        verifyNoInteractions(meetingNode);
-      }
-
-      @Test
       void unreachableNode_neverFailsTheKick() {
-        when(participantRepository.getById(MEETING, USER)).thenReturn(Optional.empty());
         doThrow(new VideoServerUnreachableException("down"))
             .when(meetingNode)
-            .removeParticipant(MEETING, USER, CUTOFF);
+            .removeParticipant(ROOM, USER, CUTOFF);
 
         assertDoesNotThrow(() -> service.kickMeetingParticipant(USER, MEETING));
-        assertDoesNotThrow(() -> deferredCall().run());
       }
 
       @Test
-      void rejectedRemoval_neverFailsTheKick() {
-        when(participantRepository.getById(MEETING, USER)).thenReturn(Optional.empty());
-        doThrow(new VideoServerException("rejected"))
+      void rejectedRemoval_neverFailsTheKick_andIsLoggedWithItsCode() {
+        doThrow(
+                new VideoServerException(
+                    "Videoserver RemoveParticipant failed with status 404 (not_found): no room"))
             .when(meetingNode)
-            .removeParticipant(MEETING, USER, CUTOFF);
+            .removeParticipant(ROOM, USER, CUTOFF);
+        ListAppender<ILoggingEvent> logs = captureLogs();
+        try {
+          assertDoesNotThrow(() -> service.kickMeetingParticipant(USER, MEETING));
+        } finally {
+          stopCapturing(logs);
+        }
 
-        assertDoesNotThrow(() -> service.kickMeetingParticipant(USER, MEETING));
-        assertDoesNotThrow(() -> deferredCall().run());
-        verify(meetingNode).removeParticipant(MEETING, USER, CUTOFF);
+        ILoggingEvent log = logs.list.getLast();
+        assertEquals(Level.WARN, log.getLevel());
+        assertTrue(log.getFormattedMessage().contains("(not_found)"));
+        assertTrue(log.getFormattedMessage().contains("they are kicked anyway"));
       }
 
       @Test
-      void meetingWithoutANode_schedulesNothing() {
+      void meetingWithoutANode_callsNothing() {
         nodeOfTheMeeting = Optional.empty();
 
         service.kickMeetingParticipant(USER, MEETING);
 
-        verifyNoInteractions(meetingNode, newNode, scheduler);
+        verifyNoInteractions(meetingNode, newNode);
       }
     }
 
@@ -558,12 +462,12 @@ class VideoServerServiceImplTest {
         service.muteAudioStream(USER, MEETING, OTHER_USER);
 
         InOrder order = inOrder(meetingNode);
-        order.verify(meetingNode).mutePublishedTrack(MEETING, USER, "TR_mic1");
-        order.verify(meetingNode).mutePublishedTrack(MEETING, USER, "TR_mic3");
-        order.verify(meetingNode).sendData(MEETING, List.of(USER), "carbonio.moderation", NOTICE);
-        verify(meetingNode, never()).mutePublishedTrack(MEETING, USER, "TR_mic2");
-        verify(meetingNode, never()).mutePublishedTrack(MEETING, USER, "TR_cam");
-        verify(meetingNode, never()).mutePublishedTrack(MEETING, USER, "TR_screen");
+        order.verify(meetingNode).mutePublishedTrack(ROOM, USER, "TR_mic1");
+        order.verify(meetingNode).mutePublishedTrack(ROOM, USER, "TR_mic3");
+        order.verify(meetingNode).sendData(ROOM, List.of(USER), "carbonio.moderation", NOTICE);
+        verify(meetingNode, never()).mutePublishedTrack(ROOM, USER, "TR_mic2");
+        verify(meetingNode, never()).mutePublishedTrack(ROOM, USER, "TR_cam");
+        verify(meetingNode, never()).mutePublishedTrack(ROOM, USER, "TR_screen");
       }
 
       @Test
@@ -588,7 +492,7 @@ class VideoServerServiceImplTest {
 
       @Test
       void participantNotConnectedToMedia_hasNothingToMute() {
-        when(meetingNode.getParticipant(MEETING, USER)).thenReturn(Optional.empty());
+        when(meetingNode.getParticipant(ROOM, USER)).thenReturn(Optional.empty());
 
         service.muteAudioStream(USER, MEETING, OTHER_USER);
 
@@ -601,7 +505,7 @@ class VideoServerServiceImplTest {
         connected(Map.of(), new Track("TR_mic", "MICROPHONE", false));
         doThrow(new VideoServerException("rejected"))
             .when(meetingNode)
-            .mutePublishedTrack(MEETING, USER, "TR_mic");
+            .mutePublishedTrack(ROOM, USER, "TR_mic");
 
         assertThrows(
             VideoServerException.class, () -> service.muteAudioStream(USER, MEETING, OTHER_USER));
@@ -613,15 +517,15 @@ class VideoServerServiceImplTest {
         connected(Map.of(), new Track("TR_mic", "MICROPHONE", false));
         doThrow(new VideoServerException("SendData failed with status 500"))
             .when(meetingNode)
-            .sendData(MEETING, List.of(USER), "carbonio.moderation", NOTICE);
+            .sendData(ROOM, List.of(USER), "carbonio.moderation", NOTICE);
 
         assertDoesNotThrow(() -> service.muteAudioStream(USER, MEETING, OTHER_USER));
-        verify(meetingNode).mutePublishedTrack(MEETING, USER, "TR_mic");
+        verify(meetingNode).mutePublishedTrack(ROOM, USER, "TR_mic");
       }
 
       @Test
       void unreachableNode_failsTheModeration() {
-        when(meetingNode.getParticipant(MEETING, USER))
+        when(meetingNode.getParticipant(ROOM, USER))
             .thenThrow(new VideoServerUnreachableException("down"));
 
         assertThrows(
@@ -641,7 +545,7 @@ class VideoServerServiceImplTest {
 
         verify(meetingNode)
             .updateParticipantAttributes(
-                MEETING, USER, Map.of("hand_raised_at", "2026-12-11T10:00:00.042Z"));
+                ROOM, USER, Map.of("hand_raised_at", "2026-12-11T10:00:00.042Z"));
       }
 
       @Test
@@ -652,7 +556,7 @@ class VideoServerServiceImplTest {
 
         verify(meetingNode)
             .updateParticipantAttributes(
-                MEETING, USER, Map.of("hand_raised_at", "2026-12-11T10:00:00.000Z"));
+                ROOM, USER, Map.of("hand_raised_at", "2026-12-11T10:00:00.000Z"));
       }
 
       @Test
@@ -662,7 +566,7 @@ class VideoServerServiceImplTest {
         service.setHandRaised(USER, MEETING, false, null);
 
         verify(meetingNode)
-            .updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+            .updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
       }
 
       @Test
@@ -672,7 +576,7 @@ class VideoServerServiceImplTest {
         service.setHandRaised(USER, MEETING, false, null);
 
         verify(meetingNode)
-            .updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+            .updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
         verify(meetingNode, never()).sendData(any(), any(), any(), any());
       }
 
@@ -685,11 +589,11 @@ class VideoServerServiceImplTest {
         InOrder order = inOrder(meetingNode);
         order
             .verify(meetingNode)
-            .updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+            .updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
         order
             .verify(meetingNode)
             .sendData(
-                MEETING,
+                ROOM,
                 List.of(USER),
                 "carbonio.moderation",
                 ("{\"type\":\"handLowered\",\"moderatorId\":\"" + OTHER_USER + "\"}")
@@ -711,7 +615,7 @@ class VideoServerServiceImplTest {
         connected(Map.of("hand_raised_at", "2026-12-11T09:59:00.000Z"));
         doThrow(new VideoServerException("UpdateParticipant failed with status 500"))
             .when(meetingNode)
-            .updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+            .updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
 
         assertThrows(
             VideoServerException.class,
@@ -728,7 +632,7 @@ class VideoServerServiceImplTest {
 
         assertDoesNotThrow(() -> service.setHandRaised(USER, MEETING, false, OTHER_USER));
         verify(meetingNode)
-            .updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+            .updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
       }
 
       @Test
@@ -751,14 +655,14 @@ class VideoServerServiceImplTest {
 
       @Test
       void participantNotConnected_isAVideoServerFailure() {
-        when(meetingNode.getParticipant(MEETING, USER)).thenReturn(Optional.empty());
+        when(meetingNode.getParticipant(ROOM, USER)).thenReturn(Optional.empty());
 
         VideoServerException error =
             assertThrows(
                 VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true, null));
 
         assertEquals(
-            USER + " is not connected to videoserver room " + MEETING, error.getDebugInfo());
+            USER + " is not connected to videoserver room " + ROOM, error.getDebugInfo());
         verify(meetingNode, never()).updateParticipantAttributes(any(), any(), any());
       }
 
@@ -770,11 +674,91 @@ class VideoServerServiceImplTest {
             VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true, null));
         verifyNoInteractions(meetingNode, newNode);
       }
+
+      @Test
+      void meetingWithoutASessionRoom_isAVideoServerFailure() {
+        meetingState(true, null);
+
+        assertThrows(
+            VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true, null));
+        verifyNoInteractions(meetingNode, newNode);
+      }
+    }
+
+    @Nested
+    class Presence {
+
+      @Test
+      void connectedIdentities_areThoseListedInTheSessionRoom_exceptDisconnectedOnes() {
+        when(meetingNode.listParticipants(ROOM))
+            .thenReturn(
+                List.of(
+                    participant(USER, "PA_1", "ACTIVE"),
+                    participant(OTHER_USER, "PA_2", "JOINING"),
+                    participant("carbonio-recorder", "PA_3", "DISCONNECTED")));
+
+        assertEquals(
+            Optional.of(Set.of(USER, OTHER_USER)), service.getConnectedIdentities(MEETING));
+      }
+
+      @Test
+      void meetingWithoutASessionRoomOrANode_hasNobodyConnected() {
+        meetingState(true, null);
+        assertEquals(Optional.of(Set.of()), service.getConnectedIdentities(MEETING));
+
+        meetingState(true, ROOM);
+        nodeOfTheMeeting = Optional.empty();
+        assertEquals(Optional.of(Set.of()), service.getConnectedIdentities(MEETING));
+        verifyNoInteractions(meetingNode, newNode);
+      }
+
+      @Test
+      void unreachableNode_cannotTellWhoIsConnected() {
+        when(meetingNode.listParticipants(ROOM))
+            .thenThrow(new VideoServerUnreachableException("down"));
+
+        assertEquals(Optional.empty(), service.getConnectedIdentities(MEETING));
+      }
+
+      @Test
+      void anotherConnectionOfTheIdentity_isConnectedAgain() {
+        when(meetingNode.getParticipant(ROOM, USER))
+            .thenReturn(Optional.of(participant(USER, "PA_new", "JOINED")));
+
+        assertTrue(service.isConnectedAgain(MEETING, USER, "PA_left"));
+      }
+
+      @Test
+      void theConnectionThatLeft_orNone_orADisconnectedOne_isNotConnectedAgain() {
+        when(meetingNode.getParticipant(ROOM, USER))
+            .thenReturn(Optional.of(participant(USER, "PA_left", "ACTIVE")))
+            .thenReturn(Optional.empty())
+            .thenReturn(Optional.of(participant(USER, "PA_new", "DISCONNECTED")));
+
+        assertFalse(service.isConnectedAgain(MEETING, USER, "PA_left"));
+        assertFalse(service.isConnectedAgain(MEETING, USER, "PA_left"));
+        assertFalse(service.isConnectedAgain(MEETING, USER, "PA_left"));
+      }
+
+      @Test
+      void unreachableNode_cannotTellWhetherTheIdentityIsBack() {
+        when(meetingNode.getParticipant(ROOM, USER))
+            .thenThrow(new VideoServerUnreachableException("down"));
+
+        assertThrows(
+            VideoServerException.class, () -> service.isConnectedAgain(MEETING, USER, "PA_left"));
+      }
+
+      private VideoServerParticipant participant(String identity, String sid, String state) {
+        return new VideoServerParticipant(identity, sid, state, List.of(), Map.of());
+      }
     }
 
     private void connected(Map<String, String> attributes, Track... tracks) {
-      when(meetingNode.getParticipant(MEETING, USER))
-          .thenReturn(Optional.of(new VideoServerParticipant(USER, List.of(tracks), attributes)));
+      when(meetingNode.getParticipant(ROOM, USER))
+          .thenReturn(
+              Optional.of(
+                  new VideoServerParticipant(USER, "PA_1", "ACTIVE", List.of(tracks), attributes)));
     }
   }
 

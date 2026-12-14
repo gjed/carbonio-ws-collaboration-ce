@@ -6,11 +6,9 @@ package com.zextras.carbonio.chats.it.extensions;
 
 import static org.mockserver.model.HttpRequest.request;
 
-import com.google.inject.Injector;
 import com.zextras.carbonio.chats.core.config.ConfigName;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
 import com.zextras.carbonio.chats.it.config.InMemoryConfigStore;
-import com.zextras.carbonio.chats.it.tools.DrainableDeferredVideoServerCalls;
 import com.zextras.carbonio.chats.it.tools.VideoServerMockServer;
 import java.util.Optional;
 import org.junit.jupiter.api.extension.AfterEachCallback;
@@ -75,13 +73,6 @@ public class VideoServerExtension
 
   @Override
   public void afterEach(ExtensionContext context) {
-    Optional.ofNullable(
-            context
-                .getRoot()
-                .getStore(Namespace.GLOBAL)
-                .get(GuiceExtension.GUICE_STORE_ENTRY, Injector.class))
-        .ifPresent(
-            injector -> injector.getInstance(DrainableDeferredVideoServerCalls.class).awaitIdle());
     Optional.ofNullable(context.getRoot().getStore(EXTENSION_NAMESPACE).get(CLIENT_STORE_ENTRY))
         .map(mock -> (VideoServerMockServer) mock)
         .ifPresent(

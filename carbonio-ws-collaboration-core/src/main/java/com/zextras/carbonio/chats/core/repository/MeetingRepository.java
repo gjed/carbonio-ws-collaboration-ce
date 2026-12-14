@@ -16,6 +16,10 @@ public interface MeetingRepository {
 
   Optional<Meeting> getByRoomId(String roomId);
 
+  Optional<Meeting> getBySessionRoom(String sessionRoom);
+
+  List<Meeting> getActive();
+
   Meeting insert(Meeting meeting);
 
   Meeting update(Meeting meeting);

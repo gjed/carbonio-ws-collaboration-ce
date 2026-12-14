@@ -13,15 +13,15 @@ import com.google.inject.Singleton;
 import com.google.inject.name.Named;
 import com.zextras.carbonio.chats.api.MeetingsApi;
 import com.zextras.carbonio.chats.api.MeetingsApiService;
-import com.zextras.carbonio.chats.core.cache.CacheVideoServerSession;
 import com.zextras.carbonio.chats.core.config.AppConfig;
 import com.zextras.carbonio.chats.core.config.ConfigName;
-import com.zextras.carbonio.chats.core.infrastructure.videoserver.DeferredVideoServerCalls;
+import com.zextras.carbonio.chats.core.service.impl.VideoServerPresence;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerClient;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerConfig;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerHealthProbe;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerService;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.LiveKitAccessTokens;
+import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.LiveKitWebhookVerifier;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.VideoServerConfigImpl;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.VideoServerHttpClient;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.VideoServerServiceImpl;
@@ -39,6 +39,7 @@ import com.zextras.carbonio.chats.core.service.impl.MeetingServiceImpl;
 import com.zextras.carbonio.chats.core.service.impl.ParticipantServiceImpl;
 import com.zextras.carbonio.chats.core.service.impl.StaleParticipantCleanupJob;
 import com.zextras.carbonio.chats.core.web.api.MeetingsApiServiceImpl;
+import com.zextras.carbonio.chats.core.web.api.VideoServerWebhookApi;
 import java.net.http.HttpClient;
 
 public class MeetingModule extends AbstractModule {
@@ -61,8 +62,9 @@ public class MeetingModule extends AbstractModule {
     bind(VideoServerConfig.class).to(VideoServerConfigImpl.class);
     bind(LiveKitAccessTokens.class);
     bind(VideoServerHealthProbe.class);
-    bind(DeferredVideoServerCalls.class);
-    bind(CacheVideoServerSession.class);
+    bind(LiveKitWebhookVerifier.class);
+    bind(VideoServerWebhookApi.class);
+    bind(VideoServerPresence.class);
     bind(StaleParticipantCleanupJob.class);
   }
 

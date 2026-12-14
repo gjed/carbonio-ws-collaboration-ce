@@ -13,6 +13,7 @@ import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
 import com.zextras.carbonio.chats.model.AudioStreamSettingsDto;
 import com.zextras.carbonio.chats.model.HandStatusDto;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,6 +29,13 @@ public interface ParticipantService {
 
   void removeStaleParticipants(Duration staleParticipantAge);
 
+  /**
+   * Removes a participant who is not connected to the videoserver, unless they joined or rejoined
+   * the meeting after {@code notJoinedAfter}. Returns whether they were removed.
+   */
+  boolean removeDisconnectedParticipant(
+      Meeting meeting, String userId, OffsetDateTime notJoinedAfter);
+
   void kickMeetingParticipant(UUID meetingId, UUID userId, UserPrincipal currentUser);
 
   void updateAudioStream(
@@ -41,5 +49,4 @@ public interface ParticipantService {
 
   Optional<Participant> getByQueueId(UUID queueId);
 
-  Participant updateParticipantQueueId(UUID userId, UUID meetingId, UUID newQueueId);
 }

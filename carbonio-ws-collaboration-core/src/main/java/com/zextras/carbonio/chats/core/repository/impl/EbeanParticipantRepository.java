@@ -12,6 +12,7 @@ import com.zextras.carbonio.chats.core.data.model.StaleParticipant;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import io.ebean.Database;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -60,6 +61,17 @@ public class EbeanParticipantRepository implements ParticipantRepository {
   @Override
   public boolean remove(Participant participant) {
     return db.delete(participant);
+  }
+
+  @Override
+  public boolean removeUnlessJoinedAfter(String meetingId, String userId, OffsetDateTime since) {
+    return db.find(Participant.class)
+            .where()
+            .eq("id.meetingId", meetingId)
+            .eq("id.userId", userId)
+            .le("updatedAt", since)
+            .delete()
+        > 0;
   }
 
   @Override

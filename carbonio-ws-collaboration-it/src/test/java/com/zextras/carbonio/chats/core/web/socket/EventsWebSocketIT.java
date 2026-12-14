@@ -23,12 +23,10 @@ import com.zextras.carbonio.async.model.MeetingCreated;
 import com.zextras.carbonio.async.model.Ping;
 import com.zextras.carbonio.async.model.Pong;
 import com.zextras.carbonio.async.model.WebsocketConnected;
-import com.zextras.carbonio.chats.core.cache.CacheVideoServerSession;
 import com.zextras.carbonio.chats.core.infrastructure.authentication.AuthenticationService;
 import com.zextras.carbonio.chats.core.infrastructure.event.EventDispatcher;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerMonitor;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
-import com.zextras.carbonio.chats.core.service.ParticipantService;
 import com.zextras.carbonio.chats.core.web.api.versioning.ChangeEventTypeNameMigration;
 import com.zextras.carbonio.chats.core.web.api.versioning.ChangeSet;
 import com.zextras.carbonio.chats.core.web.api.versioning.VersionMigrationsRegistry;
@@ -89,8 +87,6 @@ class EventsWebSocketIT {
   private final EventWebSocketSessions sessions;
   private final ObjectMapper objectMapper;
   private final WebsocketVersionMigrator websocketVersionMigrator;
-  private final ParticipantService participantService;
-  private final CacheVideoServerSession cacheVideoServerSession;
   private final SessionPingManager pingManager =
       new SessionPingManager(mock(ScheduledExecutorService.class));
   private final VideoServerMonitor videoServerMonitor;
@@ -103,16 +99,12 @@ class EventsWebSocketIT {
       EventWebSocketSessions sessions,
       ObjectMapper objectMapper,
       WebsocketVersionMigrator websocketVersionMigrator,
-      ParticipantService participantService,
-      CacheVideoServerSession cacheVideoServerSession,
       ConnectionFactory connectionFactory) {
     this.authenticationService = authenticationService;
     this.eventDispatcher = eventDispatcher;
     this.sessions = sessions;
     this.objectMapper = objectMapper;
     this.websocketVersionMigrator = websocketVersionMigrator;
-    this.participantService = participantService;
-    this.cacheVideoServerSession = cacheVideoServerSession;
     this.connectionFactory = connectionFactory;
     this.videoServerMonitor = new VideoServerMonitor(sessions, objectMapper, Clock.systemUTC());
   }
@@ -594,12 +586,7 @@ class EventsWebSocketIT {
     jettyServer = new Server(0);
     eventsWebSocketManager =
         new EventsWebSocketManagerImpl(
-            objectMapper,
-            websocketVersionMigrator,
-            cacheVideoServerSession,
-            participantService,
-            serverSessions,
-            videoServerMonitor);
+            objectMapper, websocketVersionMigrator, serverSessions, videoServerMonitor);
 
     ServletContextHandler context = new ServletContextHandler(ServletContextHandler.SESSIONS);
     context.setContextPath("/");

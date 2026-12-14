@@ -7,6 +7,7 @@ package com.zextras.carbonio.chats.core.repository;
 import com.zextras.carbonio.chats.core.data.entity.Participant;
 import com.zextras.carbonio.chats.core.data.model.StaleParticipant;
 import java.time.Duration;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +26,9 @@ public interface ParticipantRepository {
   Participant update(Participant participant);
 
   boolean remove(Participant participant);
+
+  /** Deletes the participant unless they joined or rejoined the meeting after {@code since}. */
+  boolean removeUnlessJoinedAfter(String meetingId, String userId, OffsetDateTime since);
 
   void clear(String meetingId);
 

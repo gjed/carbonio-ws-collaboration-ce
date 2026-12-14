@@ -838,9 +838,9 @@ class ParticipantServiceImplTest {
 
     @Test
     @DisplayName(
-        "If the videoserver removal cannot be scheduled, the kick still completes: the user is"
+        "If the videoserver removal fails, the kick still completes: the user is"
             + " removed and notified, and the meeting is still checked for emptiness")
-    void kickMeetingParticipant_testOkEvenIfTheRemovalCannotBeScheduled() {
+    void kickMeetingParticipant_testOkEvenIfTheVideoServerRemovalFails() {
       UserPrincipal currentUser = UserPrincipal.create(user1Id).queueId(user1Queue1);
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
@@ -1288,47 +1288,73 @@ class ParticipantServiceImplTest {
   }
 
   @Nested
-  @DisplayName("Update participant by queue id tests")
-  class UpdateParticipantQueueIdTests {
+  @DisplayName("Remove disconnected participant tests")
+  class RemoveDisconnectedParticipantTests {
+
+    private final OffsetDateTime notJoinedAfter = OffsetDateTime.parse("2026-12-14T10:00:00Z");
 
     @Test
-    @DisplayName("It updates the participant queue id successfully")
-    void updateParticipantQueueId_testOk() {
-      when(participantRepository.getById(permanentMeetingId.toString(), user1Id.toString()))
-          .thenReturn(Optional.of(participant1Session1));
+    @DisplayName("It removes a participant who did not rejoin, as a leave does")
+    void removeDisconnectedParticipant_testOk() {
+      when(roomService.getRoom(roomId)).thenReturn(Optional.of(room));
+      when(participantRepository.removeUnlessJoinedAfter(
+              permanentMeetingId.toString(), user4Id.toString(), notJoinedAfter))
+          .thenReturn(true);
+      when(participantRepository.getByMeetingId(permanentMeetingId.toString()))
+          .thenReturn(List.of(participant1Session1));
 
-      participantService.updateParticipantQueueId(user1Id, permanentMeetingId, user2Queue1);
+      assertTrue(
+          participantService.removeDisconnectedParticipant(
+              permanentMeeting, user4Id.toString(), notJoinedAfter));
 
-      verify(participantRepository, times(1))
-          .getById(permanentMeetingId.toString(), user1Id.toString());
-      verify(participantRepository, times(1))
-          .update(participant1Session1.queueId(user2Queue1.toString()));
-      verifyNoMoreInteractions(participantRepository);
-      verifyNoInteractions(meetingService, roomService, eventDispatcher, videoServerService);
+      InOrder removal = inOrder(participantRepository, videoServerService, eventDispatcher);
+      removal
+          .verify(participantRepository)
+          .removeUnlessJoinedAfter(
+              permanentMeetingId.toString(), user4Id.toString(), notJoinedAfter);
+      removal
+          .verify(videoServerService)
+          .destroyMeetingParticipant(user4Id.toString(), permanentMeetingId.toString());
+      removal
+          .verify(eventDispatcher)
+          .sendToUserExchange(
+              List.of(user1Id.toString(), user2Id.toString(), user3Id.toString()),
+              MeetingParticipantLeft.create()
+                  .meetingId(permanentMeetingId)
+                  .userId(user4Id)
+                  .reason(MeetingParticipantLeftReason.LEFT));
+      verify(meetingService, never()).stopMeeting(any(), any());
     }
 
     @Test
-    @DisplayName("It tries to update the participant queue id but the participant doesn't exist")
-    void updateParticipantQueueId_testErrorParticipantNotExists() {
-      when(participantRepository.getById(permanentMeetingId.toString(), user3Id.toString()))
-          .thenReturn(Optional.empty());
+    @DisplayName("It keeps a participant who joined again after the connection that left")
+    void removeDisconnectedParticipant_testKeptAfterRejoining() {
+      when(roomService.getRoom(roomId)).thenReturn(Optional.of(room));
+      when(participantRepository.removeUnlessJoinedAfter(
+              permanentMeetingId.toString(), user4Id.toString(), notJoinedAfter))
+          .thenReturn(false);
 
-      NotFoundException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateParticipantQueueId(
-                      user3Id, permanentMeetingId, user2Queue1));
-      assertEquals(
-          String.format(
-              "Not Found - Participant '%s' not found in meeting '%s'",
-              user3Id, permanentMeetingId),
-          exception.getMessage());
+      assertFalse(
+          participantService.removeDisconnectedParticipant(
+              permanentMeeting, user4Id.toString(), notJoinedAfter));
 
-      verify(participantRepository, times(1))
-          .getById(permanentMeetingId.toString(), user3Id.toString());
-      verifyNoMoreInteractions(participantRepository);
-      verifyNoInteractions(meetingService, roomService, eventDispatcher, videoServerService);
+      verifyNoInteractions(videoServerService, eventDispatcher, meetingService);
+    }
+
+    @Test
+    @DisplayName("Removing the last participant stops the meeting")
+    void removeDisconnectedParticipant_testLastParticipantStopsTheMeeting() {
+      when(roomService.getRoom(roomId)).thenReturn(Optional.of(room));
+      when(participantRepository.removeUnlessJoinedAfter(
+              permanentMeetingId.toString(), user4Id.toString(), notJoinedAfter))
+          .thenReturn(true);
+      when(participantRepository.getByMeetingId(permanentMeetingId.toString()))
+          .thenReturn(List.of());
+
+      participantService.removeDisconnectedParticipant(
+          permanentMeeting, user4Id.toString(), notJoinedAfter);
+
+      verify(meetingService).stopMeeting(UserPrincipal.create(user4Id), permanentMeetingId);
     }
   }
 

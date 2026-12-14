@@ -1,0 +1,8 @@
+-- SPDX-FileCopyrightText: 2026 Zextras <https://www.zextras.com>
+--
+-- SPDX-License-Identifier: AGPL-3.0-only
+
+ALTER TABLE CHATS.MEETING
+    ADD COLUMN SESSION_ROOM VARCHAR(64);
+
+CREATE UNIQUE INDEX MEETING_SESSION_ROOM ON CHATS.MEETING (SESSION_ROOM);

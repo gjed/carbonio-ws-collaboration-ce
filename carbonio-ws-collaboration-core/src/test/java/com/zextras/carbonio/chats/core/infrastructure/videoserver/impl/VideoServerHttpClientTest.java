@@ -134,7 +134,7 @@ class VideoServerHttpClientTest {
 
     @Test
     void createRoom_postsTheRoomNameWithARoomCreateToken() throws IOException {
-      client().createRoom(ROOM);
+      client().createRoom(ROOM, null);
 
       Recorded request = only();
       assertEquals("POST", request.method());
@@ -146,6 +146,40 @@ class VideoServerHttpClientTest {
       assertFalse(claims.has("sub"));
       assertEquals(objectMapper.readTree("{\"roomCreate\":true}"), claims.get("video"));
       assertEquals(NOW.getEpochSecond() + 60, claims.get("exp").asLong());
+    }
+
+    @Test
+    void createRoom_withMetadata_sendsIt() throws IOException {
+      client().createRoom(ROOM, "{\"meetingId\":\"m\"}");
+
+      assertEquals(
+          Map.of("name", ROOM, "metadata", "{\"meetingId\":\"m\"}"),
+          objectMapper.convertValue(body(only()), Map.class));
+    }
+
+    @Test
+    void listParticipants_readsIdentitySidAndState_withARoomAdminToken() throws IOException {
+      reply(
+          200,
+          "{\"participants\":[{\"sid\":\"PA_1\",\"identity\":\""
+              + USER
+              + "\",\"state\":\"ACTIVE\",\"tracks\":[]},"
+              + "{\"sid\":\"PA_2\",\"identity\":\"carbonio-recorder\",\"state\":\"DISCONNECTED\"}]}");
+
+      List<VideoServerParticipant> participants = client().listParticipants(ROOM);
+
+      assertEquals(
+          List.of(
+              new VideoServerParticipant(USER, "PA_1", "ACTIVE", List.of(), Map.of()),
+              new VideoServerParticipant(
+                  "carbonio-recorder", "PA_2", "DISCONNECTED", List.of(), Map.of())),
+          participants);
+      Recorded request = only();
+      assertEquals("/twirp/livekit.RoomService/ListParticipants", request.path());
+      assertEquals(objectMapper.readTree("{\"room\":\"" + ROOM + "\"}"), body(request));
+      assertEquals(
+          objectMapper.readTree("{\"room\":\"" + ROOM + "\",\"roomAdmin\":true}"),
+          claims(request).get("video"));
     }
 
     @Test
@@ -204,6 +238,8 @@ class VideoServerHttpClientTest {
       VideoServerParticipant participant = client().getParticipant(ROOM, USER).orElseThrow();
 
       assertEquals(USER, participant.identity());
+      assertEquals("PA_1", participant.sid());
+      assertTrue(participant.isConnected());
       assertEquals(3, participant.tracks().size());
       assertEquals(
           List.of(new VideoServerParticipant.Track("TR_mic", "MICROPHONE", false)),
@@ -337,7 +373,7 @@ class VideoServerHttpClientTest {
             }
           };
 
-      routed.createRoom(ROOM);
+      routed.createRoom(ROOM, null);
       routed.isHealthy();
 
       assertEquals(
@@ -370,6 +406,13 @@ class VideoServerHttpClientTest {
       client().removeParticipant(ROOM, USER, NOW);
 
       assertEquals(1, requests.size());
+    }
+
+    @Test
+    void listParticipants_ofAMissingRoom_isEmpty() {
+      reply(404, "{\"code\":\"not_found\",\"msg\":\"requested room does not exist\"}");
+
+      assertEquals(List.of(), client().listParticipants(ROOM));
     }
 
     @Test
@@ -438,7 +481,7 @@ class VideoServerHttpClientTest {
       reply(500, "{\"code\":\"internal\",\"msg\":\"boom\"}");
 
       VideoServerException error =
-          assertThrows(VideoServerException.class, () -> client().createRoom(ROOM));
+          assertThrows(VideoServerException.class, () -> client().createRoom(ROOM, null));
       assertFalse(error instanceof VideoServerUnreachableException);
       assertTrue(error.getDebugInfo().contains("(internal): boom"));
     }
@@ -457,14 +500,14 @@ class VideoServerHttpClientTest {
     void twirpUnavailable_fails_asUnreachable() {
       reply(503, "{\"code\":\"unavailable\",\"msg\":\"no nodes available\"}");
 
-      assertThrows(VideoServerUnreachableException.class, () -> client().createRoom(ROOM));
+      assertThrows(VideoServerUnreachableException.class, () -> client().createRoom(ROOM, null));
     }
 
     @Test
     void meshWithoutAHealthyUpstream_fails_asUnreachable() {
       replyText(503, "no healthy upstream");
 
-      assertThrows(VideoServerUnreachableException.class, () -> client().createRoom(ROOM));
+      assertThrows(VideoServerUnreachableException.class, () -> client().createRoom(ROOM, null));
     }
 
     @Test
@@ -476,14 +519,14 @@ class VideoServerHttpClientTest {
 
       assertThrows(
           VideoServerUnreachableException.class,
-          () -> client("http://127.0.0.1:" + port).createRoom(ROOM));
+          () -> client("http://127.0.0.1:" + port).createRoom(ROOM, null));
     }
 
     @Test
     void missingKeyPair_failsWithoutCallingTheVideoServer() {
       when(config.getApiSecret()).thenReturn(Optional.empty());
 
-      assertThrows(VideoServerException.class, () -> client().createRoom(ROOM));
+      assertThrows(VideoServerException.class, () -> client().createRoom(ROOM, null));
       assertTrue(requests.isEmpty());
     }
   }
@@ -496,7 +539,7 @@ class VideoServerHttpClientTest {
       replyText(401, "invalid token: square/go-jose: error in cryptographic primitive");
 
       VideoServerException error =
-          assertThrows(VideoServerException.class, () -> client().createRoom(ROOM));
+          assertThrows(VideoServerException.class, () -> client().createRoom(ROOM, null));
       assertFalse(error instanceof VideoServerUnreachableException);
       assertEquals(1, requests.size());
     }
@@ -508,7 +551,7 @@ class VideoServerHttpClientTest {
           .thenReturn(Optional.of("rotated-key"));
       replyText(401, "invalid token");
 
-      client().createRoom(ROOM);
+      client().createRoom(ROOM, null);
 
       assertEquals(2, requests.size());
       assertEquals("test-key", claims(requests.get(0)).get("iss").asText());

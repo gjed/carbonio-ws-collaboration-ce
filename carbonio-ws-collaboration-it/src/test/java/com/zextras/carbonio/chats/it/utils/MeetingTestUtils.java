@@ -14,6 +14,7 @@ import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.VideoServ
 import com.zextras.carbonio.chats.core.repository.MeetingRepository;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import com.zextras.carbonio.chats.it.entity.ParticipantBuilder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,7 +56,7 @@ public class MeetingTestUtils {
         participantBuilders.stream()
             .map(participantBuilder -> participantBuilder.build(meeting))
             .toList());
-    meeting.active(active);
+    meeting.active(active).sessionRoom(Boolean.TRUE.equals(active) ? sessionRoomOf(meeting) : null);
     meetingRepository.update(meeting);
     return UUID.fromString(meeting.getId());
   }
@@ -70,7 +71,18 @@ public class MeetingTestUtils {
 
   public Meeting setMeetingActive(UUID meetingId, boolean active) {
     Meeting meeting = meetingRepository.getById(meetingId.toString()).orElseThrow();
-    return meetingRepository.update(meeting.active(active));
+    return meetingRepository.update(
+        meeting.active(active).sessionRoom(active ? sessionRoomOf(meeting) : null));
+  }
+
+  /** The videoserver room of an active fixture meeting: distinct from the meeting id. */
+  public static String sessionRoomOf(UUID meetingId) {
+    return UUID.nameUUIDFromBytes(("session:" + meetingId).getBytes(StandardCharsets.UTF_8))
+        .toString();
+  }
+
+  private static String sessionRoomOf(Meeting meeting) {
+    return sessionRoomOf(UUID.fromString(meeting.getId()));
   }
 
   public UUID generateAndSaveActiveMeeting(

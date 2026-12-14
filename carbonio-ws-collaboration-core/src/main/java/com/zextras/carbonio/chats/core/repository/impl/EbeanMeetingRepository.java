@@ -46,6 +46,20 @@ public class EbeanMeetingRepository implements MeetingRepository {
   }
 
   @Override
+  public Optional<Meeting> getBySessionRoom(String sessionRoom) {
+    return db.find(Meeting.class)
+        .fetch("participants")
+        .where()
+        .eq("sessionRoom", sessionRoom)
+        .findOneOrEmpty();
+  }
+
+  @Override
+  public List<Meeting> getActive() {
+    return db.find(Meeting.class).fetch("participants").where().eq("active", true).findList();
+  }
+
+  @Override
   public Meeting insert(Meeting meeting) {
     db.insert(meeting);
     return meeting;

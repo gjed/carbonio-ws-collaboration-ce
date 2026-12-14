@@ -8,9 +8,14 @@ import java.util.List;
 import java.util.Map;
 
 public record VideoServerParticipant(
-    String identity, List<Track> tracks, Map<String, String> attributes) {
+    String identity, String sid, String state, List<Track> tracks, Map<String, String> attributes) {
 
   public static final String MICROPHONE = "MICROPHONE";
+  public static final String DISCONNECTED = "DISCONNECTED";
+
+  public boolean isConnected() {
+    return !DISCONNECTED.equals(state);
+  }
 
   public List<Track> unmutedMicrophones() {
     return tracks.stream()

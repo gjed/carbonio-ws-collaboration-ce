@@ -13,7 +13,11 @@ import java.util.Optional;
 // failures throw VideoServerUnreachableException (node not reached) or VideoServerException
 public interface VideoServerClient {
 
-  void createRoom(String room);
+  /**
+   * Creates the room if missing. A non-null metadata replaces the metadata of an existing room
+   * too.
+   */
+  void createRoom(String room, @Nullable String metadata);
 
   /** Returns false when the room does not exist. */
   boolean deleteRoom(String room);
@@ -28,6 +32,9 @@ public interface VideoServerClient {
   void removeParticipant(String room, String identity, @Nullable Instant revokeTokensIssuedBefore);
 
   Optional<VideoServerParticipant> getParticipant(String room, String identity);
+
+  /** Returns an empty list when the room does not exist. */
+  List<VideoServerParticipant> listParticipants(String room);
 
   void mutePublishedTrack(String room, String identity, String trackSid);
 

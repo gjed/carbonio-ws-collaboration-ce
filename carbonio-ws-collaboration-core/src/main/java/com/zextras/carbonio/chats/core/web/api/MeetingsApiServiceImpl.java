@@ -7,7 +7,6 @@ package com.zextras.carbonio.chats.core.web.api;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.zextras.carbonio.chats.api.MeetingsApiService;
-import com.zextras.carbonio.chats.core.cache.CacheVideoServerSession;
 import com.zextras.carbonio.chats.core.data.type.CarbonioAttribute;
 import com.zextras.carbonio.chats.core.data.type.UserType;
 import com.zextras.carbonio.chats.core.exception.ForbiddenException;
@@ -35,18 +34,15 @@ public class MeetingsApiServiceImpl implements MeetingsApiService {
 
   private final MeetingService meetingService;
   protected final ParticipantService participantService;
-  protected final CacheVideoServerSession cacheVideoServerSession;
   protected final VideoServerMonitor videoServerMonitor;
 
   @Inject
   public MeetingsApiServiceImpl(
       MeetingService meetingService,
       ParticipantService participantService,
-      CacheVideoServerSession cacheVideoServerSession,
       VideoServerMonitor videoServerMonitor) {
     this.meetingService = meetingService;
     this.participantService = participantService;
-    this.cacheVideoServerSession = cacheVideoServerSession;
     this.videoServerMonitor = videoServerMonitor;
   }
 
@@ -149,7 +145,6 @@ public class MeetingsApiServiceImpl implements MeetingsApiService {
       throw new ForbiddenException("Video call is not enabled for user");
     }
     videoServerMonitor.checkAvailability();
-    cacheVideoServerSession.remove(currentUser.getUUID(), meetingId.toString());
     participantService.insertMeetingParticipant(meetingId, currentUser);
     return Response.status(Status.OK)
         .entity(new JoinMeetingResultDto().status(JoinStatusDto.ACCEPTED))

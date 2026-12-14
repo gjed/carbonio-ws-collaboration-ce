@@ -14,7 +14,6 @@ import static org.mockito.Mockito.when;
 
 import com.zextras.carbonio.chats.api.MeetingsApiService;
 import com.zextras.carbonio.chats.core.annotations.UnitTest;
-import com.zextras.carbonio.chats.core.cache.CacheVideoServerSession;
 import com.zextras.carbonio.chats.core.data.type.CarbonioAttribute;
 import com.zextras.carbonio.chats.core.data.type.JoinStatus;
 import com.zextras.carbonio.chats.core.data.type.UserType;
@@ -56,11 +55,9 @@ class MeetingsApiServiceImplTest {
     this.securityContext = mock(SecurityContext.class);
     this.meetingService = mock(MeetingService.class);
     this.participantService = mock(ParticipantService.class);
-    CacheVideoServerSession cacheVideoServerSession = mock(CacheVideoServerSession.class);
     this.videoServerMonitor = mock(VideoServerMonitor.class);
     this.meetingsApiService =
-        new MeetingsApiServiceImpl(
-            meetingService, participantService, cacheVideoServerSession, videoServerMonitor);
+        new MeetingsApiServiceImpl(meetingService, participantService, videoServerMonitor);
   }
 
   @BeforeEach

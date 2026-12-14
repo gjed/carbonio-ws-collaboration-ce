@@ -16,10 +16,8 @@ import com.google.inject.Singleton;
 import com.zextras.carbonio.async.model.DomainEvent;
 import com.zextras.carbonio.async.model.EventType;
 import com.zextras.carbonio.async.model.WebsocketConnected;
-import com.zextras.carbonio.chats.core.cache.CacheVideoServerSession;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerMonitor;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
-import com.zextras.carbonio.chats.core.service.ParticipantService;
 import com.zextras.carbonio.chats.core.web.socket.EventWebSocketSessions;
 import com.zextras.carbonio.chats.core.web.socket.EventsWebSocketManager;
 import com.zextras.carbonio.chats.core.web.socket.versioning.WebsocketVersionMigrator;
@@ -41,22 +39,16 @@ public class EventsWebSocketManagerImpl implements EventsWebSocketManager {
   private final EventWebSocketSessions sessions;
   private final ObjectMapper objectMapper;
   private final WebsocketVersionMigrator migrator;
-  private final CacheVideoServerSession cacheVideoServerSession;
-  private final ParticipantService participantService;
   private final VideoServerMonitor videoServerMonitor;
 
   @Inject
   public EventsWebSocketManagerImpl(
       ObjectMapper objectMapper,
       WebsocketVersionMigrator migrator,
-      CacheVideoServerSession cacheVideoServerSession,
-      ParticipantService participantService,
       EventWebSocketSessions sessions,
       VideoServerMonitor videoServerMonitor) {
     this.objectMapper = objectMapper;
     this.migrator = migrator;
-    this.cacheVideoServerSession = cacheVideoServerSession;
-    this.participantService = participantService;
     this.sessions = sessions;
     this.videoServerMonitor = videoServerMonitor;
   }
@@ -88,7 +80,6 @@ public class EventsWebSocketManagerImpl implements EventsWebSocketManager {
       String type = optTypeKey.get().asText();
       switch (type) {
         case "ping", "PING", "Ping" -> sendPong(session);
-        case "IceRestart" -> onIceRestart(session, node);
         default ->
             ChatsLogger.info(
                 String.format("Unknown event type '%s' when parsing websocket message", type));
@@ -114,16 +105,6 @@ public class EventsWebSocketManagerImpl implements EventsWebSocketManager {
     session.getAsyncRemote().sendObject(migrator.downgradeIfNeeded(pong, versionOf(session)));
   }
 
-  private void onIceRestart(Session session, ObjectNode node) {
-    Optional<JsonNode> optMeetingIdKey = getKey(node, "meetingId");
-    if (optMeetingIdKey.isEmpty()) return;
-    String meetingId = optMeetingIdKey.get().asText();
-    UUID userId = UUID.fromString(userIdOf(session));
-    cacheVideoServerSession.remove(userId, meetingId);
-    participantService.updateParticipantQueueId(
-        userId, UUID.fromString(meetingId), UUID.fromString(session.getId()));
-  }
-
   @Override
   @OnClose
   public void onClose(Session session) {
@@ -146,9 +127,7 @@ public class EventsWebSocketManagerImpl implements EventsWebSocketManager {
 
   private void handleSessionClose(Session session) {
     if (!sessions.remove(session.getId())) return;
-    UUID queueId = UUID.fromString(session.getId());
-    cacheVideoServerSession.add(UUID.fromString(userIdOf(session)), queueId);
-    onSessionDisconnected(queueId);
+    onSessionDisconnected(UUID.fromString(session.getId()));
   }
 
   private Optional<JsonNode> getKey(ObjectNode node, String key) {

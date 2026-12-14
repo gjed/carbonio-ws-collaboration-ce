@@ -10,9 +10,7 @@ import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zextras.carbonio.chats.core.annotations.UnitTest;
-import com.zextras.carbonio.chats.core.cache.CacheVideoServerSession;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerMonitor;
-import com.zextras.carbonio.chats.core.service.ParticipantService;
 import com.zextras.carbonio.chats.core.web.socket.impl.EventsWebSocketManagerImpl;
 import com.zextras.carbonio.chats.core.web.socket.versioning.WebsocketVersionMigrator;
 import org.junit.jupiter.api.Test;
@@ -26,8 +24,6 @@ class EventsWebSocketEndpointConfiguratorTest {
         new EventsWebSocketManagerImpl(
             mock(ObjectMapper.class),
             mock(WebsocketVersionMigrator.class),
-            mock(CacheVideoServerSession.class),
-            mock(ParticipantService.class),
             mock(EventWebSocketSessions.class),
             mock(VideoServerMonitor.class));
 

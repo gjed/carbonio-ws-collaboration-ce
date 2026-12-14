@@ -55,8 +55,13 @@ public class VideoServerHttpClient implements VideoServerClient {
   }
 
   @Override
-  public void createRoom(String room) {
-    call("CreateRoom", Map.of("name", room), accessTokens::roomCreateToken)
+  public void createRoom(String room, @Nullable String metadata) {
+    Map<String, Object> request = new LinkedHashMap<>();
+    request.put("name", room);
+    if (metadata != null) {
+      request.put("metadata", metadata);
+    }
+    call("CreateRoom", request, accessTokens::roomCreateToken)
         .orElseThrow(() -> new VideoServerException("Videoserver room " + room + " not created"));
   }
 
@@ -108,6 +113,21 @@ public class VideoServerHttpClient implements VideoServerClient {
             Map.of("room", room, "identity", identity),
             apiKey -> accessTokens.roomAdminToken(apiKey, room))
         .map(this::toParticipant);
+  }
+
+  @Override
+  public List<VideoServerParticipant> listParticipants(String room) {
+    List<VideoServerParticipant> participants = new ArrayList<>();
+    call(
+            "ListParticipants",
+            Map.of("room", room),
+            apiKey -> accessTokens.roomAdminToken(apiKey, room))
+        .ifPresent(
+            response ->
+                response
+                    .path("participants")
+                    .forEach(participant -> participants.add(toParticipant(participant))));
+    return List.copyOf(participants);
   }
 
   @Override
@@ -266,7 +286,11 @@ public class VideoServerHttpClient implements VideoServerClient {
         .properties()
         .forEach(attribute -> attributes.put(attribute.getKey(), attribute.getValue().asText()));
     return new VideoServerParticipant(
-        participant.path("identity").asText(), List.copyOf(tracks), Map.copyOf(attributes));
+        participant.path("identity").asText(),
+        participant.path("sid").asText(),
+        participant.path("state").asText(),
+        List.copyOf(tracks),
+        Map.copyOf(attributes));
   }
 
   private record TwirpError(@Nullable String code, String message) {}

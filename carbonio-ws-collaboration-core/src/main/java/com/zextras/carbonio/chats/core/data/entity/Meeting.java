@@ -57,6 +57,9 @@ public class Meeting {
   @Column(name = "ACTIVE", nullable = false)
   private Boolean active;
 
+  @Column(name = "SESSION_ROOM", length = 64)
+  private String sessionRoom;
+
   public static Meeting create() {
     return new Meeting();
   }
@@ -125,6 +128,15 @@ public class Meeting {
 
   public Meeting startedAt(OffsetDateTime startedAt) {
     this.startedAt = startedAt;
+    return this;
+  }
+
+  public String getSessionRoom() {
+    return sessionRoom;
+  }
+
+  public Meeting sessionRoom(String sessionRoom) {
+    this.sessionRoom = sessionRoom;
     return this;
   }
 

@@ -9,14 +9,11 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zextras.carbonio.chats.core.annotations.UnitTest;
-import com.zextras.carbonio.chats.core.cache.CacheVideoServerSession;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerMonitor;
-import com.zextras.carbonio.chats.core.service.ParticipantService;
 import com.zextras.carbonio.chats.core.web.socket.EventWebSocketSessions;
 import com.zextras.carbonio.chats.core.web.socket.versioning.WebsocketVersionMigrator;
 import jakarta.servlet.http.HttpSession;
@@ -33,11 +30,9 @@ import org.mockito.InOrder;
 class EventsWebSocketManagerImplTest {
 
   private EventsWebSocketManagerImpl manager;
-  private ParticipantService participantService;
   private Session session;
   private ObjectMapper objectMapper;
   private EventWebSocketSessions sessions;
-  private CacheVideoServerSession cacheVideoServerSession;
   private VideoServerMonitor videoServerMonitor;
   private RemoteEndpoint.Async remote;
   private UUID sessionId;
@@ -51,19 +46,11 @@ class EventsWebSocketManagerImplTest {
   void setUp() {
     objectMapper = new ObjectMapper();
     WebsocketVersionMigrator migrator = mock(WebsocketVersionMigrator.class);
-    cacheVideoServerSession = mock(CacheVideoServerSession.class);
-    participantService = mock(ParticipantService.class);
     sessions = mock(EventWebSocketSessions.class);
     videoServerMonitor = mock(VideoServerMonitor.class);
 
     manager =
-        new EventsWebSocketManagerImpl(
-            objectMapper,
-            migrator,
-            cacheVideoServerSession,
-            participantService,
-            sessions,
-            videoServerMonitor);
+        new EventsWebSocketManagerImpl(objectMapper, migrator, sessions, videoServerMonitor);
 
     session = mock(Session.class);
     HttpSession httpSession = mock(HttpSession.class);
@@ -98,13 +85,27 @@ class EventsWebSocketManagerImplTest {
   }
 
   @Test
-  void onClose_unregistersTheSessionAndRemembersItForTheVideoServer() {
+  void onClose_unregistersTheSession() {
     when(sessions.remove(sessionId.toString())).thenReturn(true);
 
     manager.onClose(session);
 
     verify(sessions).remove(sessionId.toString());
-    verify(cacheVideoServerSession).add(SENDER_USER_ID, sessionId);
+  }
+
+  @Test
+  void keepMySeatMessageFromAnOlderClient_isIgnored() throws Exception {
+    String json =
+        objectMapper
+            .createObjectNode()
+            .put("type", "IceRestart")
+            .put("meetingId", MEETING_ID.toString())
+            .toString();
+
+    manager.onMessage(session, json);
+
+    verify(remote, never()).sendObject(any());
+    verify(session, never()).close();
   }
 
   @Test
@@ -120,7 +121,7 @@ class EventsWebSocketManagerImplTest {
 
     manager.onMessage(session, json);
 
-    verifyNoInteractions(participantService);
+    verify(remote, never()).sendObject(any());
     verify(session, never()).close();
   }
 }

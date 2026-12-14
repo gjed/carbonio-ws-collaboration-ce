@@ -305,38 +305,59 @@ public class ParticipantServiceImpl implements ParticipantService {
       videoServerService.destroyMeetingParticipant(participant.getUserId(), meeting.getId());
     }
     participantRepository.remove(participant);
-    List<Subscription> subscriptions = room.getSubscriptions();
-    eventDispatcher.sendToUserExchange(
-        subscriptions.stream().map(Subscription::getUserId).toList(),
-        MeetingParticipantLeft.create()
-            .meetingId(UUID.fromString(meeting.getId()))
-            .userId(UUID.fromString(participant.getUserId()))
-            .reason(reason)
-            .type(EventType.MEETING_PARTICIPANT_LEFT)
-            .sentDate(OffsetDateTime.now()));
+    notifyParticipantLeft(participant.getUserId(), meeting, room, reason);
     if (kicked) {
       try {
         videoServerService.kickMeetingParticipant(participant.getUserId(), meeting.getId());
       } catch (RuntimeException e) {
         ChatsLogger.warn(
             String.format(
-                "Removal of kicked participant %s from videoserver room %s not scheduled",
+                "Removal of kicked participant %s from the videoserver room of meeting %s failed",
                 participant.getUserId(), meeting.getId()),
             e);
       }
     }
-    if (participantRepository.getByMeetingId(meeting.getId()).isEmpty()) {
-      meetingService.stopMeeting(
-          UserPrincipal.create(UUID.fromString(participant.getUserId())),
-          UUID.fromString(meeting.getId()));
-    }
-    cleanupTemporaryMember(participant, room, subscriptions);
+    afterParticipantLeft(participant.getUserId(), meeting, room);
   }
 
-  private void cleanupTemporaryMember(
-      Participant participant, Room room, List<Subscription> subscriptions) {
-    subscriptions.stream()
-        .filter(s -> s.getUserId().equals(participant.getUserId()))
+  @Override
+  public boolean removeDisconnectedParticipant(
+      Meeting meeting, String userId, OffsetDateTime notJoinedAfter) {
+    Optional<Room> room = roomService.getRoom(UUID.fromString(meeting.getRoomId()));
+    if (room.isEmpty()
+        || !participantRepository.removeUnlessJoinedAfter(
+            meeting.getId(), userId, notJoinedAfter)) {
+      return false;
+    }
+    videoServerService.destroyMeetingParticipant(userId, meeting.getId());
+    notifyParticipantLeft(userId, meeting, room.get(), MeetingParticipantLeftReason.LEFT);
+    afterParticipantLeft(userId, meeting, room.get());
+    return true;
+  }
+
+  private void notifyParticipantLeft(
+      String userId, Meeting meeting, Room room, MeetingParticipantLeftReason reason) {
+    eventDispatcher.sendToUserExchange(
+        room.getSubscriptions().stream().map(Subscription::getUserId).toList(),
+        MeetingParticipantLeft.create()
+            .meetingId(UUID.fromString(meeting.getId()))
+            .userId(UUID.fromString(userId))
+            .reason(reason)
+            .type(EventType.MEETING_PARTICIPANT_LEFT)
+            .sentDate(OffsetDateTime.now()));
+  }
+
+  private void afterParticipantLeft(String userId, Meeting meeting, Room room) {
+    if (participantRepository.getByMeetingId(meeting.getId()).isEmpty()) {
+      meetingService.stopMeeting(
+          UserPrincipal.create(UUID.fromString(userId)), UUID.fromString(meeting.getId()));
+    }
+    cleanupTemporaryMember(userId, room);
+  }
+
+  private void cleanupTemporaryMember(String userId, Room room) {
+    room.getSubscriptions().stream()
+        .filter(s -> s.getUserId().equals(userId))
         .findFirst()
         .ifPresent(
             s -> {
@@ -430,17 +451,5 @@ public class ParticipantServiceImpl implements ParticipantService {
   @Override
   public Optional<Participant> getByQueueId(UUID queueId) {
     return participantRepository.getByQueueId(queueId.toString());
-  }
-
-  @Override
-  public Participant updateParticipantQueueId(UUID userId, UUID meetingId, UUID newQueueId) {
-    Optional<Participant> participant =
-        participantRepository.getById(meetingId.toString(), userId.toString());
-    if (participant.isPresent()) {
-      return participantRepository.update(participant.get().queueId(newQueueId.toString()));
-    } else {
-      throw new NotFoundException(
-          String.format("Participant '%s' not found in meeting '%s'", userId, meetingId));
-    }
   }
 }
