@@ -1969,6 +1969,13 @@ class MeetingApiIT {
               .matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z"));
     }
 
+    private JsonNode onlyNotice() throws Exception {
+      HttpRequest[] notices =
+          videoServerMockServer.retrieveRoomServiceRequests(VideoServerMockServer.SEND_DATA);
+      assertEquals(1, notices.length);
+      return objectMapper.readTree(notices[0].getBodyAsString());
+    }
+
     private List<String> sortedFields(JsonNode node) {
       List<String> fields = new ArrayList<>();
       node.fieldNames().forEachRemaining(fields::add);
@@ -1988,6 +1995,7 @@ class MeetingApiIT {
       assertEquals(204, response.getStatus());
       assertEquals(
           objectMapper.readTree("{\"hand_raised_at\":\"\"}"), onlyUpdate().get("attributes"));
+      verifyNoRoomService(VideoServerMockServer.SEND_DATA);
     }
 
     @Test
@@ -2005,7 +2013,9 @@ class MeetingApiIT {
     }
 
     @Test
-    @DisplayName("A moderator lowers another participant's hand")
+    @DisplayName(
+        "A moderator lowers another participant's hand, then the videoserver tells that"
+            + " participant alone who did it")
     void lowerHand_testOkModerator() throws Exception {
       UUID meetingId = meetingOfUser1AndUser2();
       videoServerMockServer.mockConnectedParticipant(
@@ -2021,6 +2031,17 @@ class MeetingApiIT {
       JsonNode update = onlyUpdate();
       assertEquals(user2Id.toString(), update.get("identity").asText());
       assertEquals(objectMapper.readTree("{\"hand_raised_at\":\"\"}"), update.get("attributes"));
+      JsonNode notice = onlyNotice();
+      assertEquals(meetingId.toString(), notice.get("room").asText());
+      assertEquals("RELIABLE", notice.get("kind").asText());
+      assertEquals("carbonio.moderation", notice.get("topic").asText());
+      assertEquals(
+          List.of(user2Id.toString()),
+          objectMapper.convertValue(notice.get("destination_identities"), List.class));
+      assertEquals(
+          objectMapper.readTree(
+              String.format("{\"type\":\"handLowered\",\"moderatorId\":\"%s\"}", user1Id)),
+          objectMapper.readTree(Base64.getDecoder().decode(notice.get("data").asText())));
     }
 
     @Test

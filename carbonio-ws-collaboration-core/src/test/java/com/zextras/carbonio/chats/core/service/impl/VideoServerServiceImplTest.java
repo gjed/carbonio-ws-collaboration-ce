@@ -637,7 +637,7 @@ class VideoServerServiceImplTest {
         now = NOW.plusMillis(42);
         connected(Map.of());
 
-        service.setHandRaised(USER, MEETING, true);
+        service.setHandRaised(USER, MEETING, true, null);
 
         verify(meetingNode)
             .updateParticipantAttributes(
@@ -648,7 +648,7 @@ class VideoServerServiceImplTest {
       void wholeSecond_stillCarriesItsMilliseconds() {
         connected(Map.of());
 
-        service.setHandRaised(USER, MEETING, true);
+        service.setHandRaised(USER, MEETING, true, null);
 
         verify(meetingNode)
             .updateParticipantAttributes(
@@ -659,8 +659,72 @@ class VideoServerServiceImplTest {
       void lowersTheHand_byDeletingTheAttribute() {
         connected(Map.of("hand_raised_at", "2026-12-11T09:59:00.000Z"));
 
-        service.setHandRaised(USER, MEETING, false);
+        service.setHandRaised(USER, MEETING, false, null);
 
+        verify(meetingNode).updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+      }
+
+      @Test
+      void loweredOnItsOwn_sendsNoNotice() {
+        connected(Map.of("hand_raised_at", "2026-12-11T09:59:00.000Z"));
+
+        service.setHandRaised(USER, MEETING, false, null);
+
+        verify(meetingNode).updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+        verify(meetingNode, never()).sendData(any(), any(), any(), any());
+      }
+
+      @Test
+      void loweredByAModerator_thenTellsTheParticipantAloneWho() {
+        connected(Map.of("hand_raised_at", "2026-12-11T09:59:00.000Z"));
+
+        service.setHandRaised(USER, MEETING, false, OTHER_USER);
+
+        InOrder order = inOrder(meetingNode);
+        order
+            .verify(meetingNode)
+            .updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+        order
+            .verify(meetingNode)
+            .sendData(
+                MEETING,
+                List.of(USER),
+                "carbonio.moderation",
+                ("{\"type\":\"handLowered\",\"moderatorId\":\"" + OTHER_USER + "\"}")
+                    .getBytes(StandardCharsets.UTF_8));
+      }
+
+      @Test
+      void handAlreadyDown_whenAModeratorLowersIt_sendsNoNotice() {
+        connected(Map.of());
+
+        service.setHandRaised(USER, MEETING, false, OTHER_USER);
+
+        verify(meetingNode, never()).updateParticipantAttributes(any(), any(), any());
+        verify(meetingNode, never()).sendData(any(), any(), any(), any());
+      }
+
+      @Test
+      void failingUpdate_byAModerator_sendsNoNotice() {
+        connected(Map.of("hand_raised_at", "2026-12-11T09:59:00.000Z"));
+        doThrow(new VideoServerException("UpdateParticipant failed with status 500"))
+            .when(meetingNode)
+            .updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+
+        assertThrows(
+            VideoServerException.class,
+            () -> service.setHandRaised(USER, MEETING, false, OTHER_USER));
+        verify(meetingNode, never()).sendData(any(), any(), any(), any());
+      }
+
+      @Test
+      void failingNotice_isLogged_andTheHandStaysDown() {
+        connected(Map.of("hand_raised_at", "2026-12-11T09:59:00.000Z"));
+        doThrow(new VideoServerException("SendData failed with status 500"))
+            .when(meetingNode)
+            .sendData(any(), any(), any(), any());
+
+        assertDoesNotThrow(() -> service.setHandRaised(USER, MEETING, false, OTHER_USER));
         verify(meetingNode).updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
       }
 
@@ -668,7 +732,7 @@ class VideoServerServiceImplTest {
       void handAlreadyRaised_keepsItsTime() {
         connected(Map.of("hand_raised_at", "2026-12-11T09:59:00.000Z"));
 
-        service.setHandRaised(USER, MEETING, true);
+        service.setHandRaised(USER, MEETING, true, null);
 
         verify(meetingNode, never()).updateParticipantAttributes(any(), any(), any());
       }
@@ -677,7 +741,7 @@ class VideoServerServiceImplTest {
       void handAlreadyDown_changesNothing() {
         connected(Map.of("other", "kept"));
 
-        service.setHandRaised(USER, MEETING, false);
+        service.setHandRaised(USER, MEETING, false, null);
 
         verify(meetingNode, never()).updateParticipantAttributes(any(), any(), any());
       }
@@ -688,7 +752,7 @@ class VideoServerServiceImplTest {
 
         VideoServerException error =
             assertThrows(
-                VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true));
+                VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true, null));
 
         assertEquals(
             USER + " is not connected to videoserver room " + MEETING, error.getDebugInfo());
@@ -699,7 +763,7 @@ class VideoServerServiceImplTest {
       void meetingWithoutANode_isAVideoServerFailure() {
         nodeOfTheMeeting = Optional.empty();
 
-        assertThrows(VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true));
+        assertThrows(VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true, null));
         verifyNoInteractions(meetingNode, newNode);
       }
     }

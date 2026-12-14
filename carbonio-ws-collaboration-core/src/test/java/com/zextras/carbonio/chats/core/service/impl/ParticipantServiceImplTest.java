@@ -1095,7 +1095,7 @@ class ParticipantServiceImplTest {
           permanentMeetingId, HandStatusDto.create().raised(true), currentUser);
 
       verify(videoServerService, times(1))
-          .setHandRaised(user2Id.toString(), permanentMeetingId.toString(), true);
+          .setHandRaised(user2Id.toString(), permanentMeetingId.toString(), true, null);
       verifyNoMoreInteractions(videoServerService);
       verifyNoInteractions(roomService, participantRepository, eventDispatcher);
     }
@@ -1111,13 +1111,33 @@ class ParticipantServiceImplTest {
           permanentMeetingId, HandStatusDto.create().raised(false), currentUser);
 
       verify(videoServerService, times(1))
-          .setHandRaised(user2Id.toString(), permanentMeetingId.toString(), false);
+          .setHandRaised(user2Id.toString(), permanentMeetingId.toString(), false, null);
       verifyNoMoreInteractions(videoServerService);
       verifyNoInteractions(roomService, participantRepository, eventDispatcher);
     }
 
     @Test
-    @DisplayName("A moderator lowers another participant's hand")
+    @DisplayName(
+        "A participant who names themselves as the target lowers their own hand, with no"
+            + " moderator")
+    void lowerHand_testOkOwnHandNamedAsTarget() {
+      UserPrincipal currentUser = UserPrincipal.create(user2Id).queueId(user2Queue1);
+      when(meetingService.getMeetingEntity(permanentMeetingId))
+          .thenReturn(Optional.of(permanentMeeting));
+
+      participantService.updateHandStatus(
+          permanentMeetingId,
+          HandStatusDto.create().raised(false).userToModerate(user2Id.toString()),
+          currentUser);
+
+      verify(videoServerService, times(1))
+          .setHandRaised(user2Id.toString(), permanentMeetingId.toString(), false, null);
+      verifyNoMoreInteractions(videoServerService);
+      verifyNoInteractions(roomService, participantRepository, eventDispatcher);
+    }
+
+    @Test
+    @DisplayName("A moderator lowers another participant's hand, named as the moderator")
     void lowerHand_testModeratorOk() {
       UserPrincipal currentUser = UserPrincipal.create(user1Id).queueId(user1Queue1);
       when(meetingService.getMeetingEntity(permanentMeetingId))
@@ -1130,7 +1150,8 @@ class ParticipantServiceImplTest {
 
       verify(roomService, times(1)).getRoomAndValidateUser(roomId, currentUser, true);
       verify(videoServerService, times(1))
-          .setHandRaised(user4Id.toString(), permanentMeetingId.toString(), false);
+          .setHandRaised(
+              user4Id.toString(), permanentMeetingId.toString(), false, user1Id.toString());
       verifyNoMoreInteractions(roomService, videoServerService);
       verifyNoInteractions(participantRepository, eventDispatcher);
     }
@@ -1225,7 +1246,7 @@ class ParticipantServiceImplTest {
           .thenReturn(Optional.of(permanentMeeting));
       doThrow(new VideoServerException("not connected"))
           .when(videoServerService)
-          .setHandRaised(user2Id.toString(), permanentMeetingId.toString(), true);
+          .setHandRaised(user2Id.toString(), permanentMeetingId.toString(), true, null);
 
       assertThrows(
           VideoServerException.class,

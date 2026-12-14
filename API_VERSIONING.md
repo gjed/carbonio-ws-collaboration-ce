@@ -35,8 +35,11 @@ meeting media.
   when the videoserver fails the mute.
 - **API**: PUT `/meetings/{meetingId}/hand` keeps its body and permission rules and sets the
   videoserver participant attribute `hand_raised_at` (WSC time, ISO-8601 UTC with milliseconds;
-  deleted to lower the hand). Nothing is stored and no `/events` event is sent. `424 Failed
-  Dependency` when the participant is not connected to the videoserver room or the update fails.
+  deleted to lower the hand). Nothing is stored and no `/events` event is sent. When a moderator
+  lowers another participant's raised hand, that participant alone then receives a reliable
+  videoserver data packet on topic `carbonio.moderation`:
+  `{"type":"handLowered","moderatorId":"<uuid>"}`. `424 Failed Dependency` when the participant is
+  not connected to the videoserver room or the update fails.
 - **API**: POST `/meetings/{meetingId}/kick` and `/meetings/{meetingId}/stop` (and the other ways a
   meeting stops) send their event first and remove the participant or close the media room on the
   videoserver about 1.5 seconds later, so the client can leave on its own. A failure of that removal

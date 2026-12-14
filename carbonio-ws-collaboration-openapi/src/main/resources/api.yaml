@@ -986,8 +986,11 @@ paths:
         participant's hand; nobody raises another participant's hand (400). The hand is the
         videoserver participant attribute `hand_raised_at`: the raise time (ISO-8601 UTC with
         milliseconds), removed when lowered. The videoserver distributes it to the meeting; no
-        event is sent on /events. The target must be connected to the meeting's videoserver room,
-        else 424, as for any videoserver failure.
+        event is sent on /events. When a moderator lowers another participant's raised hand, that
+        participant alone then receives a reliable videoserver data packet with topic
+        `carbonio.moderation` and payload `{"type":"handLowered","moderatorId":"<uuid>"}`. The
+        target must be connected to the meeting's videoserver room, else 424, as for any
+        videoserver failure.
       operationId: updateHandStatus
       parameters:
         - $ref: '#/components/parameters/pathMeetingId'

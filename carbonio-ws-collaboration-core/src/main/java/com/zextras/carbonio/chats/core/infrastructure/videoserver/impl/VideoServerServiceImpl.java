@@ -223,29 +223,29 @@ public class VideoServerServiceImpl implements VideoServerService {
     List<VideoServerParticipant.Track> microphones = participant.get().unmutedMicrophones();
     microphones.forEach(track -> client.get().mutePublishedTrack(meetingId, userId, track.sid()));
     if (!microphones.isEmpty()) {
-      tellMicrophoneMuted(client.get(), meetingId, userId, moderatorId);
+      tellModeration(client.get(), meetingId, userId, "microphoneMuted", moderatorId);
     }
   }
 
-  private void tellMicrophoneMuted(
-      VideoServerClient node, String meetingId, String userId, String moderatorId) {
+  private void tellModeration(
+      VideoServerClient node, String meetingId, String userId, String type, String moderatorId) {
     String payload =
         String.format(
-            "{\"type\":\"microphoneMuted\",\"moderatorId\":\"%s\"}",
-            UUID.fromString(moderatorId));
+            "{\"type\":\"%s\",\"moderatorId\":\"%s\"}", type, UUID.fromString(moderatorId));
     try {
       node.sendData(
           meetingId, List.of(userId), MODERATION_TOPIC, payload.getBytes(StandardCharsets.UTF_8));
     } catch (VideoServerException e) {
       ChatsLogger.warn(
           String.format(
-              "%s was muted in videoserver room %s but not told by whom: %s",
-              userId, meetingId, e.getDebugInfo()));
+              "%s in videoserver room %s was not told about %s by %s: %s",
+              userId, meetingId, type, moderatorId, e.getDebugInfo()));
     }
   }
 
   @Override
-  public void setHandRaised(String userId, String meetingId, boolean raised) {
+  public void setHandRaised(
+      String userId, String meetingId, boolean raised, @Nullable String moderatorId) {
     VideoServerClient node =
         clientOf(meetingId)
             .orElseThrow(
@@ -267,6 +267,9 @@ public class VideoServerServiceImpl implements VideoServerService {
         meetingId,
         userId,
         Map.of(HAND_RAISED_AT, raised ? HAND_RAISED_AT_FORMAT.format(Instant.now(clock)) : ""));
+    if (!raised && moderatorId != null) {
+      tellModeration(node, meetingId, userId, "handLowered", moderatorId);
+    }
   }
 
   @Override

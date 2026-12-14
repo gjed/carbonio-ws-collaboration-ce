@@ -415,8 +415,12 @@ public class ParticipantServiceImpl implements ParticipantService {
     validateModeratorAction(
         participant.getUserId(), meeting, currentUser, handStatusDto.isRaised());
 
+    boolean byModerator = !participant.getUserId().equals(currentUser.getId());
     videoServerService.setHandRaised(
-        participant.getUserId(), meetingId.toString(), Boolean.TRUE.equals(handStatusDto.isRaised()));
+        participant.getUserId(),
+        meetingId.toString(),
+        Boolean.TRUE.equals(handStatusDto.isRaised()),
+        byModerator ? currentUser.getId() : null);
   }
 
   @Override
