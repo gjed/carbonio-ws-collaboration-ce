@@ -6,15 +6,21 @@ package com.zextras.carbonio.chats.core.infrastructure.videoserver.impl;
 
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import com.zextras.carbonio.chats.core.data.entity.Meeting;
 import com.zextras.carbonio.chats.core.exception.VideoServerUnreachableException;
+import com.zextras.carbonio.chats.core.infrastructure.videoserver.DeferredVideoServerCalls;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerClient;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerConnection;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerMonitor;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerParticipant;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerService;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
+import com.zextras.carbonio.chats.core.repository.MeetingRepository;
+import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
+import jakarta.annotation.Nullable;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.Optional;
 
@@ -27,6 +33,9 @@ public class VideoServerServiceImpl implements VideoServerService {
   private final VideoServerClient videoServerClient;
   private final VideoServerMonitor videoServerMonitor;
   private final LiveKitAccessTokens accessTokens;
+  private final MeetingRepository meetingRepository;
+  private final ParticipantRepository participantRepository;
+  private final DeferredVideoServerCalls deferredCalls;
   private final Clock clock;
 
   @Inject
@@ -34,10 +43,16 @@ public class VideoServerServiceImpl implements VideoServerService {
       VideoServerClient videoServerClient,
       VideoServerMonitor videoServerMonitor,
       LiveKitAccessTokens accessTokens,
+      MeetingRepository meetingRepository,
+      ParticipantRepository participantRepository,
+      DeferredVideoServerCalls deferredCalls,
       Clock clock) {
     this.videoServerClient = videoServerClient;
     this.videoServerMonitor = videoServerMonitor;
     this.accessTokens = accessTokens;
+    this.meetingRepository = meetingRepository;
+    this.participantRepository = participantRepository;
+    this.deferredCalls = deferredCalls;
     this.clock = clock;
   }
 
@@ -48,19 +63,35 @@ public class VideoServerServiceImpl implements VideoServerService {
 
   @Override
   public void stopMeeting(String meetingId) {
-    clientOf(meetingId)
-        .ifPresent(
-            client -> {
-              try {
-                if (!client.deleteRoom(meetingId)) {
-                  ChatsLogger.debug("Videoserver room " + meetingId + " was already closed");
-                }
-              } catch (VideoServerUnreachableException e) {
-                ChatsLogger.warn(
-                    "Videoserver room " + meetingId + " not closed: " + e.getDebugInfo());
-              }
-            });
+    OffsetDateTime stoppedSession = activeSession(meetingId).orElse(null);
+    Optional<VideoServerClient> client = clientOf(meetingId);
     afterMeetingStopped(meetingId);
+    client.ifPresent(
+        node ->
+            deferredCalls.schedule(
+                "Deletion of videoserver room " + meetingId,
+                () -> deleteRoomUnlessRestarted(meetingId, node, stoppedSession)));
+  }
+
+  private void deleteRoomUnlessRestarted(
+      String meetingId, VideoServerClient client, @Nullable OffsetDateTime stoppedSession) {
+    Optional<OffsetDateTime> session = activeSession(meetingId);
+    boolean restarted =
+        session.isPresent() && (stoppedSession == null || !session.get().isEqual(stoppedSession));
+    if (restarted && clientOf(meetingId).filter(client::equals).isPresent()) {
+      ChatsLogger.info("Videoserver room " + meetingId + " kept: the meeting was restarted on it");
+      return;
+    }
+    if (!client.deleteRoom(meetingId)) {
+      ChatsLogger.debug("Videoserver room " + meetingId + " was already closed");
+    }
+  }
+
+  private Optional<OffsetDateTime> activeSession(String meetingId) {
+    return meetingRepository
+        .getById(meetingId)
+        .filter(meeting -> Boolean.TRUE.equals(meeting.getActive()))
+        .map(Meeting::getStartedAt);
   }
 
   @Override
@@ -84,6 +115,33 @@ public class VideoServerServiceImpl implements VideoServerService {
                         userId, meetingId, e.getDebugInfo()));
               }
             });
+  }
+
+  @Override
+  public void kickMeetingParticipant(String userId, String meetingId) {
+    Instant revokeTokensIssuedBefore = Instant.now(clock);
+    clientOf(meetingId)
+        .ifPresent(
+            client ->
+                deferredCalls.schedule(
+                    String.format(
+                        "Removal of kicked participant %s from videoserver room %s",
+                        userId, meetingId),
+                    () ->
+                        removeUnlessRejoined(
+                            userId, meetingId, client, revokeTokensIssuedBefore)));
+  }
+
+  private void removeUnlessRejoined(
+      String userId, String meetingId, VideoServerClient client, Instant revokeTokensIssuedBefore) {
+    if (participantRepository.getById(meetingId, userId).isPresent()) {
+      ChatsLogger.info(
+          String.format(
+              "Kicked participant %s kept in videoserver room %s: they joined the meeting again",
+              userId, meetingId));
+      return;
+    }
+    client.removeParticipant(meetingId, userId, revokeTokensIssuedBefore);
   }
 
   @Override

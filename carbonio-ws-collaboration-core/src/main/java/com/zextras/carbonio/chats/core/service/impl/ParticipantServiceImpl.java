@@ -201,7 +201,6 @@ public class ParticipantServiceImpl implements ParticipantService {
 
   private void destroyMeetingParticipantClashed(
       Meeting meeting, Participant participant, UserPrincipal currentUser, Room room) {
-    videoServerService.destroyMeetingParticipant(currentUser.getId(), meeting.getId());
     eventDispatcher.sendToUserExchange(
         room.getSubscriptions().stream().map(Subscription::getUserId).toList(),
         MeetingParticipantLeft.create()
@@ -325,7 +324,10 @@ public class ParticipantServiceImpl implements ParticipantService {
 
   private void removeMeetingParticipant(
       Participant participant, Meeting meeting, Room room, MeetingParticipantLeftReason reason) {
-    videoServerService.destroyMeetingParticipant(participant.getUserId(), meeting.getId());
+    boolean kicked = MeetingParticipantLeftReason.KICKED.equals(reason);
+    if (!kicked) {
+      videoServerService.destroyMeetingParticipant(participant.getUserId(), meeting.getId());
+    }
     participantRepository.remove(participant);
     List<Subscription> subscriptions = room.getSubscriptions();
     eventDispatcher.sendToUserExchange(
@@ -336,6 +338,9 @@ public class ParticipantServiceImpl implements ParticipantService {
             .reason(reason)
             .type(EventType.MEETING_PARTICIPANT_LEFT)
             .sentDate(OffsetDateTime.now()));
+    if (kicked) {
+      videoServerService.kickMeetingParticipant(participant.getUserId(), meeting.getId());
+    }
     if (participantRepository.getByMeetingId(meeting.getId()).isEmpty()) {
       meetingService.stopMeeting(
           UserPrincipal.create(UUID.fromString(participant.getUserId())),

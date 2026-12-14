@@ -140,14 +140,18 @@ public class MeetingServiceImpl implements MeetingService {
     Meeting updatedMeeting = deactivateMeeting(user.getId(), meeting);
     List<String> extraReceivers = meetingStoppedExtraReceivers(meeting);
 
-    roomService
-        .getRoom(UUID.fromString(updatedMeeting.getRoomId()))
-        .ifPresent(
-            room -> {
-              notifyMeetingStopped(updatedMeeting, room, extraReceivers);
-              notifyMeetingStoppedForOneToOneMeeting(room, user.getId(), startedAt);
-              cleanUpRoomMembers(room);
-            });
+    try {
+      roomService
+          .getRoom(UUID.fromString(updatedMeeting.getRoomId()))
+          .ifPresent(
+              room -> {
+                notifyMeetingStopped(updatedMeeting, room, extraReceivers);
+                notifyMeetingStoppedForOneToOneMeeting(room, user.getId(), startedAt);
+                cleanUpRoomMembers(room);
+              });
+    } finally {
+      videoServerService.stopMeeting(meeting.getId());
+    }
 
     return meetingMapper.ent2dto(updatedMeeting);
   }
@@ -170,7 +174,11 @@ public class MeetingServiceImpl implements MeetingService {
 
     if (room.getType() == RoomTypeDto.ONE_TO_ONE && meeting.getParticipants().size() == 1) {
       Meeting updatedMeeting = deactivateMeeting(currentUser.getId(), meeting);
-      notifyMeetingStopped(updatedMeeting, room, List.of());
+      try {
+        notifyMeetingStopped(updatedMeeting, room, List.of());
+      } finally {
+        videoServerService.stopMeeting(meeting.getId());
+      }
     }
   }
 
@@ -202,7 +210,6 @@ public class MeetingServiceImpl implements MeetingService {
 
   private Meeting deactivateMeeting(String userId, Meeting meeting) {
     beforeMeetingStopped(userId, meeting);
-    videoServerService.stopMeeting(meeting.getId());
     participantService.clear(UUID.fromString(meeting.getId()));
     meeting.active(false).participants(List.of()).startedAt(null);
     return meetingRepository.update(meeting);

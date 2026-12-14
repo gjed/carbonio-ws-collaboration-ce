@@ -26,6 +26,10 @@ meeting media.
   the meeting participants.
 - **API**: PUT `/meetings/{meetingId}/audio` with `userToModerate` also mutes the target's microphone
   on the videoserver (soft mute: the user can unmute).
+- **API**: POST `/meetings/{meetingId}/kick` and `/meetings/{meetingId}/stop` (and the other ways a
+  meeting stops) send their event first and remove the participant or close the media room on the
+  videoserver about 1.5 seconds later, so the client can leave on its own. A failure of that removal
+  is logged and no longer turns the response into `424 Failed Dependency`.
 - **WebSocket (outbound)**: Removed `MeetingAudioAnswered`, `MeetingSdpOffered`,
   `MeetingSdpAnswered`, `MeetingParticipantTalking`, `MeetingParticipantSubscribed` and
   `MeetingParticipantUplinkStatusChanged`: the videoserver provides these to the client.

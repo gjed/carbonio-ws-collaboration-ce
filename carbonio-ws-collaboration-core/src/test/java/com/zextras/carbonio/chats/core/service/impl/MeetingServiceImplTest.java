@@ -5,6 +5,7 @@
 package com.zextras.carbonio.chats.core.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,6 +52,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
+import org.mockito.InOrder;
 
 @UnitTest
 class MeetingServiceImplTest {
@@ -424,14 +426,15 @@ class MeetingServiceImplTest {
       when(roomService.getRoom(roomId)).thenReturn(Optional.ofNullable(room));
       meetingService.stopMeeting(currentUser, meetingId);
       verify(meetingRepository, times(1)).getById(meetingId.toString());
-      verify(meetingRepository, times(1)).update(updatedMeeting);
       verify(participantService, times(1)).clear(meetingId);
       verify(videoServerService, times(0)).startMeeting(meetingId.toString());
-      verify(videoServerService, times(1)).stopMeeting(meetingId.toString());
-      verify(eventDispatcher, times(1))
+      InOrder stop = inOrder(meetingRepository, eventDispatcher, videoServerService);
+      stop.verify(meetingRepository, times(1)).update(updatedMeeting);
+      stop.verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString()),
               MeetingStopped.create().meetingId(meetingId));
+      stop.verify(videoServerService, times(1)).stopMeeting(meetingId.toString());
       verifyNoMoreInteractions(
           participantService, videoServerService, membersService, meetingRepository);
     }
@@ -591,6 +594,49 @@ class MeetingServiceImplTest {
       verifyNoMoreInteractions(meetingRepository);
       verifyNoInteractions(
           membersService, participantService, videoServerService, eventDispatcher, roomService);
+    }
+
+    @Test
+    @DisplayName("Declining a one-to-one call nobody else joined stops it, then closes its room")
+    void declineMeeting_testOkStopsTheCallBeforeClosingItsRoom() {
+      UserPrincipal currentUser = UserPrincipal.create(user2Id);
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting meeting =
+          Meeting.create()
+              .roomId(roomId.toString())
+              .name("test")
+              .meetingType(MeetingType.PERMANENT)
+              .id(meetingId.toString())
+              .startedAt(OffsetDateTime.parse("2022-01-01T10:59:00Z"))
+              .active(true)
+              .participants(List.of(Participant.create().userId(user1Id.toString())));
+      Room room =
+          Room.create()
+              .id(roomId.toString())
+              .meetingId(meetingId.toString())
+              .type(RoomTypeDto.ONE_TO_ONE)
+              .subscriptions(
+                  List.of(
+                      Subscription.create().userId(user1Id.toString()),
+                      Subscription.create().userId(user2Id.toString())));
+      when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
+      when(roomService.getRoomAndValidateUser(roomId, currentUser, false)).thenReturn(room);
+      when(meetingRepository.update(meeting)).thenReturn(meeting);
+
+      meetingService.declineMeeting(meetingId, currentUser);
+
+      InOrder decline =
+          inOrder(participantService, meetingRepository, eventDispatcher, videoServerService);
+      decline.verify(participantService, times(1)).clear(meetingId);
+      decline.verify(meetingRepository, times(1)).update(meeting);
+      decline.verify(eventDispatcher, times(1))
+          .sendToUserExchange(
+              List.of(user1Id.toString(), user2Id.toString()),
+              MeetingStopped.create().meetingId(meetingId));
+      decline.verify(videoServerService, times(1)).stopMeeting(meetingId.toString());
+      assertFalse(meeting.getActive());
+      verifyNoMoreInteractions(videoServerService);
     }
   }
 

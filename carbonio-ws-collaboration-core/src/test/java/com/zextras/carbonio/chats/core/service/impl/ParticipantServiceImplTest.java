@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -68,6 +69,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 @UnitTest
 class ParticipantServiceImplTest {
@@ -252,7 +254,9 @@ class ParticipantServiceImplTest {
     }
 
     @Test
-    @DisplayName("It kicks the previous session if the user was already inside the meeting")
+    @DisplayName(
+        "It replaces the previous session if the user was already inside the meeting, leaving"
+            + " the videoserver connection to be replaced by the new one")
     void insertMeetingParticipant_testOkRemovePreviousSessionBeforeJoining() {
       UUID newQueue = UUID.randomUUID();
       UserPrincipal currentUser = UserPrincipal.create(user2Id).queueId(newQueue);
@@ -268,8 +272,7 @@ class ParticipantServiceImplTest {
       verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
 
       verify(roomService, times(1)).getRoom(roomId);
-      verify(videoServerService, times(1))
-          .destroyMeetingParticipant(user2Id.toString(), permanentMeetingId.toString());
+      verifyNoInteractions(videoServerService);
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString(), user3Id.toString()),
@@ -411,7 +414,9 @@ class ParticipantServiceImplTest {
     }
 
     @Test
-    @DisplayName("It kicks the previous session if the user was already inside the meeting")
+    @DisplayName(
+        "It replaces the previous session if the user was already inside the meeting, leaving"
+            + " the videoserver connection to be replaced by the new one")
     void insertMeetingParticipant_testOkRemovePreviousSessionBeforeJoining() {
       UUID newQueue = UUID.randomUUID();
       UserPrincipal currentUser = UserPrincipal.create(user1Id).queueId(newQueue);
@@ -430,8 +435,7 @@ class ParticipantServiceImplTest {
       verify(meetingService, times(1)).getMeetingEntity(scheduledMeetingId);
 
       verify(roomService, times(1)).getRoom(scheduledRoomId);
-      verify(videoServerService, times(1))
-          .destroyMeetingParticipant(user1Id.toString(), scheduledMeetingId.toString());
+      verifyNoInteractions(videoServerService);
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString()),
@@ -738,17 +742,18 @@ class ParticipantServiceImplTest {
 
       verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
       verify(roomService, times(1)).getRoomAndValidateUser(roomId, currentUser, true);
-      verify(participantRepository, times(1)).remove(participant4Session1);
-      verify(participantRepository, times(1)).getByMeetingId(permanentMeetingId.toString());
-      verify(videoServerService, times(1))
-          .destroyMeetingParticipant(user4Id.toString(), permanentMeetingId.toString());
-      verify(eventDispatcher, times(1))
+      InOrder kick = inOrder(participantRepository, eventDispatcher, videoServerService);
+      kick.verify(participantRepository, times(1)).remove(participant4Session1);
+      kick.verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString(), user3Id.toString()),
               MeetingParticipantLeft.create()
                   .meetingId(permanentMeetingId)
                   .userId(user4Id)
                   .reason(MeetingParticipantLeftReason.KICKED));
+      kick.verify(videoServerService, times(1))
+          .kickMeetingParticipant(user4Id.toString(), permanentMeetingId.toString());
+      verify(participantRepository, times(1)).getByMeetingId(permanentMeetingId.toString());
       verifyNoMoreInteractions(
           meetingService,
           roomService,
@@ -795,17 +800,18 @@ class ParticipantServiceImplTest {
 
       verify(meetingService, times(1)).getMeetingEntity(scheduledMeetingId);
       verify(roomService, times(1)).getRoomAndValidateUser(scheduledRoomId, currentUser, true);
-      verify(participantRepository, times(1)).remove(participant4Session1);
-      verify(participantRepository, times(1)).getByMeetingId(scheduledMeetingId.toString());
-      verify(videoServerService, times(1))
-          .destroyMeetingParticipant(user4Id.toString(), scheduledMeetingId.toString());
-      verify(eventDispatcher, times(1))
+      InOrder kick = inOrder(participantRepository, eventDispatcher, videoServerService);
+      kick.verify(participantRepository, times(1)).remove(participant4Session1);
+      kick.verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user4Id.toString()),
               MeetingParticipantLeft.create()
                   .meetingId(scheduledMeetingId)
                   .userId(user4Id)
                   .reason(MeetingParticipantLeftReason.KICKED));
+      kick.verify(videoServerService, times(1))
+          .kickMeetingParticipant(user4Id.toString(), scheduledMeetingId.toString());
+      verify(participantRepository, times(1)).getByMeetingId(scheduledMeetingId.toString());
       verify(membersService, times(1)).deleteRoomMember(user4Id.toString(), scheduledRoom);
       verifyNoMoreInteractions(
           meetingService,
@@ -884,23 +890,32 @@ class ParticipantServiceImplTest {
     }
 
     @Test
-    @DisplayName("If the removal fails, the kicked user isn't notified")
-    void kickMeetingParticipant_testErrorRemovalFails() {
+    @DisplayName(
+        "If the videoserver removal cannot be scheduled, the kicked user has already been removed"
+            + " and notified")
+    void kickMeetingParticipant_testErrorRemovalNotScheduledAfterTheNotification() {
       UserPrincipal currentUser = UserPrincipal.create(user1Id).queueId(user1Queue1);
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
       when(roomService.getRoomAndValidateUser(roomId, currentUser, true)).thenReturn(room);
-      doThrow(new VideoServerException("destroy failed"))
+      doThrow(new VideoServerException("routing unavailable"))
           .when(videoServerService)
-          .destroyMeetingParticipant(user4Id.toString(), permanentMeetingId.toString());
+          .kickMeetingParticipant(user4Id.toString(), permanentMeetingId.toString());
 
       assertThrows(
           VideoServerException.class,
           () ->
               participantService.kickMeetingParticipant(permanentMeetingId, user4Id, currentUser));
 
-      verify(participantRepository, never()).remove(any());
-      verifyNoInteractions(eventDispatcher);
+      verify(participantRepository, times(1)).remove(participant4Session1);
+      verify(eventDispatcher, times(1))
+          .sendToUserExchange(
+              List.of(user1Id.toString(), user2Id.toString(), user3Id.toString()),
+              MeetingParticipantLeft.create()
+                  .meetingId(permanentMeetingId)
+                  .userId(user4Id)
+                  .reason(MeetingParticipantLeftReason.KICKED));
+      verify(videoServerService, never()).destroyMeetingParticipant(any(), any());
     }
 
     @Test

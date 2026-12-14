@@ -11,18 +11,23 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zextras.carbonio.chats.core.annotations.UnitTest;
+import com.zextras.carbonio.chats.core.data.entity.Meeting;
+import com.zextras.carbonio.chats.core.data.entity.Participant;
 import com.zextras.carbonio.chats.core.exception.VideoServerException;
 import com.zextras.carbonio.chats.core.exception.VideoServerUnreachableException;
+import com.zextras.carbonio.chats.core.infrastructure.videoserver.DeferredVideoServerCalls;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerClient;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerConfig;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerConnection;
@@ -31,21 +36,31 @@ import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerPar
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerParticipant.Track;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.LiveKitAccessTokens;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.VideoServerServiceImpl;
+import com.zextras.carbonio.chats.core.repository.MeetingRepository;
+import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 @UnitTest
 class VideoServerServiceImplTest {
 
   private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
+  private static final OffsetDateTime STOPPED_SESSION =
+      OffsetDateTime.parse("2026-12-11T09:00:00Z");
+  private static final OffsetDateTime NEW_SESSION = OffsetDateTime.parse("2026-12-11T10:00:01Z");
   private static final String MEETING = "3a7f5a0e-1a2b-4c3d-8e9f-001122334455";
   private static final String USER = "9b2e1f30-0000-4000-8000-000000000001";
 
@@ -54,18 +69,44 @@ class VideoServerServiceImplTest {
   private final VideoServerClient newNode = mock(VideoServerClient.class, "newNode");
   private final VideoServerClient injectedClient = mock(VideoServerClient.class, "injected");
   private final VideoServerMonitor monitor = mock(VideoServerMonitor.class);
+  private final MeetingRepository meetingRepository = mock(MeetingRepository.class);
+  private final ParticipantRepository participantRepository = mock(ParticipantRepository.class);
+  private final ScheduledExecutorService scheduler = mock(ScheduledExecutorService.class);
   private final List<String> hooks = new ArrayList<>();
   private Optional<VideoServerClient> nodeOfTheMeeting = Optional.of(meetingNode);
+  private Instant now = NOW;
   private final VideoServerServiceImpl service;
 
   VideoServerServiceImplTest() {
     VideoServerConfig config = mock(VideoServerConfig.class);
     when(config.getApiKey()).thenReturn(Optional.of("fixture-key"));
     when(config.getApiSecret()).thenReturn(Optional.of("fixture-secret"));
-    Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+    Clock clock =
+        new Clock() {
+          @Override
+          public ZoneId getZone() {
+            return ZoneOffset.UTC;
+          }
+
+          @Override
+          public Clock withZone(ZoneId zone) {
+            return this;
+          }
+
+          @Override
+          public Instant instant() {
+            return now;
+          }
+        };
     service =
         new VideoServerServiceImpl(
-            injectedClient, monitor, new LiveKitAccessTokens(config, objectMapper, clock), clock) {
+            injectedClient,
+            monitor,
+            new LiveKitAccessTokens(config, objectMapper, clock),
+            meetingRepository,
+            participantRepository,
+            new DeferredVideoServerCalls(scheduler, DeferredVideoServerCalls.GRACE) {},
+            clock) {
           @Override
           protected Optional<VideoServerClient> clientOf(String meetingId) {
             return nodeOfTheMeeting;
@@ -87,6 +128,17 @@ class VideoServerServiceImplTest {
             hooks.add("afterMeetingStopped");
           }
         };
+  }
+
+  private Runnable deferredCall() {
+    ArgumentCaptor<Runnable> call = ArgumentCaptor.forClass(Runnable.class);
+    verify(scheduler).schedule(call.capture(), eq(1500L), eq(TimeUnit.MILLISECONDS));
+    return call.getValue();
+  }
+
+  private void meetingState(boolean active, OffsetDateTime startedAt) {
+    when(meetingRepository.getById(MEETING))
+        .thenReturn(Optional.of(Meeting.create().id(MEETING).active(active).startedAt(startedAt)));
   }
 
   @Nested
@@ -131,38 +183,114 @@ class VideoServerServiceImplTest {
     class StopMeeting {
 
       @Test
-      void deletesTheRoom_thenForgetsTheNode() {
-        when(meetingNode.deleteRoom(MEETING)).thenReturn(true);
+      void forgetsTheNodeAtOnce_butDeletesTheRoomOnlyAfterTheGrace() {
+        meetingState(true, STOPPED_SESSION);
 
         service.stopMeeting(MEETING);
 
-        verify(meetingNode).deleteRoom(MEETING);
         assertEquals(List.of("afterMeetingStopped"), hooks);
+        verify(meetingNode, never()).deleteRoom(any());
+        meetingState(false, null);
+        when(meetingNode.deleteRoom(MEETING)).thenReturn(true);
+        deferredCall().run();
+        verify(meetingNode).deleteRoom(MEETING);
+      }
+
+      @Test
+      void calledAfterTheMeetingWasDeactivated_deletesTheRoom() {
+        meetingState(false, null);
+
+        service.stopMeeting(MEETING);
+        deferredCall().run();
+
+        verify(meetingNode).deleteRoom(MEETING);
+      }
+
+      @Test
+      void meetingDeletedMeanwhile_deletesTheRoom() {
+        meetingState(true, STOPPED_SESSION);
+        service.stopMeeting(MEETING);
+        when(meetingRepository.getById(MEETING)).thenReturn(Optional.empty());
+
+        deferredCall().run();
+
+        verify(meetingNode).deleteRoom(MEETING);
+      }
+
+      @Test
+      void sameSessionStillActive_isNotARestart_soTheRoomIsDeleted() {
+        meetingState(true, STOPPED_SESSION);
+
+        service.stopMeeting(MEETING);
+        deferredCall().run();
+
+        verify(meetingNode).deleteRoom(MEETING);
+      }
+
+      @Test
+      void meetingRestartedWithinTheGrace_onTheSameNode_keepsItsNewRoom() {
+        meetingState(false, null);
+        service.stopMeeting(MEETING);
+        meetingState(true, NEW_SESSION);
+
+        deferredCall().run();
+
+        verify(meetingNode, never()).deleteRoom(any());
+      }
+
+      @Test
+      void meetingRestartedWithinTheGrace_afterAStopThatSawTheOldSession_keepsItsNewRoom() {
+        meetingState(true, STOPPED_SESSION);
+        service.stopMeeting(MEETING);
+        meetingState(true, NEW_SESSION);
+
+        deferredCall().run();
+
+        verify(meetingNode, never()).deleteRoom(any());
+      }
+
+      @Test
+      void meetingRestartedWithinTheGrace_onAnotherNode_stillDeletesTheOldRoom() {
+        meetingState(false, null);
+        service.stopMeeting(MEETING);
+        meetingState(true, NEW_SESSION);
+        nodeOfTheMeeting = Optional.of(newNode);
+
+        deferredCall().run();
+
+        verify(meetingNode).deleteRoom(MEETING);
+        verifyNoInteractions(newNode);
       }
 
       @Test
       void roomAlreadyGone_isNotAnError() {
+        meetingState(false, null);
         when(meetingNode.deleteRoom(MEETING)).thenReturn(false);
 
-        assertDoesNotThrow(() -> service.stopMeeting(MEETING));
-        assertEquals(List.of("afterMeetingStopped"), hooks);
+        service.stopMeeting(MEETING);
+
+        assertDoesNotThrow(() -> deferredCall().run());
       }
 
       @Test
-      void unreachableNode_doesNotBlockTheStop() {
+      void unreachableNode_neverFailsTheStop() {
+        meetingState(false, null);
         when(meetingNode.deleteRoom(MEETING))
             .thenThrow(new VideoServerUnreachableException("down"));
 
         assertDoesNotThrow(() -> service.stopMeeting(MEETING));
+        assertDoesNotThrow(() -> deferredCall().run());
         assertEquals(List.of("afterMeetingStopped"), hooks);
       }
 
       @Test
-      void rejectedDeletion_failsTheStop() {
+      void rejectedDeletion_neverFailsTheStop() {
+        meetingState(false, null);
         when(meetingNode.deleteRoom(MEETING)).thenThrow(new VideoServerException("rejected"));
 
-        assertThrows(VideoServerException.class, () -> service.stopMeeting(MEETING));
-        assertFalse(hooks.contains("afterMeetingStopped"));
+        assertDoesNotThrow(() -> service.stopMeeting(MEETING));
+        assertDoesNotThrow(() -> deferredCall().run());
+        assertEquals(List.of("afterMeetingStopped"), hooks);
       }
 
       @Test
@@ -171,7 +299,7 @@ class VideoServerServiceImplTest {
 
         service.stopMeeting(MEETING);
 
-        verifyNoInteractions(meetingNode, newNode);
+        verifyNoInteractions(meetingNode, newNode, scheduler);
         assertEquals(List.of("afterMeetingStopped"), hooks);
       }
     }
@@ -238,6 +366,65 @@ class VideoServerServiceImplTest {
         service.destroyMeetingParticipant(USER, MEETING);
 
         verifyNoInteractions(meetingNode, newNode);
+      }
+    }
+
+    @Nested
+    class KickMeetingParticipant {
+
+      @Test
+      void callsNothingAtOnce_thenRemovesAfterTheGrace_revokingTokensIssuedBeforeTheKick() {
+        service.kickMeetingParticipant(USER, MEETING);
+
+        verifyNoInteractions(meetingNode);
+        now = NOW.plusSeconds(2);
+        when(participantRepository.getById(MEETING, USER)).thenReturn(Optional.empty());
+        deferredCall().run();
+        verify(meetingNode).removeParticipant(MEETING, USER, NOW);
+        verifyNoMoreInteractions(meetingNode);
+      }
+
+      @Test
+      void userWhoJoinedAgainWithinTheGrace_keepsTheNewConnectionAndToken() {
+        service.kickMeetingParticipant(USER, MEETING);
+        when(participantRepository.getById(MEETING, USER))
+            .thenReturn(Optional.of(Participant.create(Meeting.create().id(MEETING), USER)));
+
+        deferredCall().run();
+
+        verifyNoInteractions(meetingNode);
+      }
+
+      @Test
+      void unreachableNode_neverFailsTheKick() {
+        when(participantRepository.getById(MEETING, USER)).thenReturn(Optional.empty());
+        doThrow(new VideoServerUnreachableException("down"))
+            .when(meetingNode)
+            .removeParticipant(MEETING, USER, NOW);
+
+        assertDoesNotThrow(() -> service.kickMeetingParticipant(USER, MEETING));
+        assertDoesNotThrow(() -> deferredCall().run());
+      }
+
+      @Test
+      void rejectedRemoval_neverFailsTheKick() {
+        when(participantRepository.getById(MEETING, USER)).thenReturn(Optional.empty());
+        doThrow(new VideoServerException("rejected"))
+            .when(meetingNode)
+            .removeParticipant(MEETING, USER, NOW);
+
+        assertDoesNotThrow(() -> service.kickMeetingParticipant(USER, MEETING));
+        assertDoesNotThrow(() -> deferredCall().run());
+        verify(meetingNode).removeParticipant(MEETING, USER, NOW);
+      }
+
+      @Test
+      void meetingWithoutANode_schedulesNothing() {
+        nodeOfTheMeeting = Optional.empty();
+
+        service.kickMeetingParticipant(USER, MEETING);
+
+        verifyNoInteractions(meetingNode, newNode, scheduler);
       }
     }
 

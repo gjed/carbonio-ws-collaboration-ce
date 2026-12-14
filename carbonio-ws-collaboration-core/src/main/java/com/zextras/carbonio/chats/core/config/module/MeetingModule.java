@@ -16,6 +16,7 @@ import com.zextras.carbonio.chats.api.MeetingsApiService;
 import com.zextras.carbonio.chats.core.cache.CacheVideoServerSession;
 import com.zextras.carbonio.chats.core.config.AppConfig;
 import com.zextras.carbonio.chats.core.config.ConfigName;
+import com.zextras.carbonio.chats.core.infrastructure.videoserver.DeferredVideoServerCalls;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerClient;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerConfig;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerHealthProbe;
@@ -60,6 +61,7 @@ public class MeetingModule extends AbstractModule {
     bind(VideoServerConfig.class).to(VideoServerConfigImpl.class);
     bind(LiveKitAccessTokens.class);
     bind(VideoServerHealthProbe.class);
+    bind(DeferredVideoServerCalls.class);
     bind(CacheVideoServerSession.class);
     bind(StaleParticipantCleanupJob.class);
   }
