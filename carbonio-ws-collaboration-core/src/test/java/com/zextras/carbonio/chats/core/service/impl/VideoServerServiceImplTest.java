@@ -20,6 +20,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zextras.carbonio.chats.core.annotations.UnitTest;
@@ -36,6 +40,7 @@ import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerPar
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerParticipant.Track;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.LiveKitAccessTokens;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.VideoServerServiceImpl;
+import com.zextras.carbonio.chats.core.logging.ChatsLogger;
 import com.zextras.carbonio.chats.core.repository.MeetingRepository;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import java.time.Clock;
@@ -53,6 +58,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 
 @UnitTest
 class VideoServerServiceImplTest {
@@ -350,13 +356,31 @@ class VideoServerServiceImplTest {
       }
 
       @Test
-      void rejectedRemoval_failsIt() {
-        doThrow(new VideoServerException("rejected"))
+      void rejectedRemoval_isLoggedWithItsCode_andDoesNotBlockTheRemoval() {
+        doThrow(
+                new VideoServerException(
+                    "Videoserver RemoveParticipant failed with status 401 (unauthenticated): bad"))
             .when(meetingNode)
             .removeParticipant(MEETING, USER, NOW);
+        Logger logger = (Logger) LoggerFactory.getLogger(ChatsLogger.class);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+        try {
+          assertDoesNotThrow(() -> service.destroyMeetingParticipant(USER, MEETING));
+        } finally {
+          logger.detachAppender(logs);
+        }
 
-        assertThrows(
-            VideoServerException.class, () -> service.destroyMeetingParticipant(USER, MEETING));
+        ILoggingEvent log = logs.list.getLast();
+        assertEquals(Level.WARN, log.getLevel());
+        assertEquals(
+            String.format(
+                "Removal of participant %s from videoserver room %s failed, they leave the meeting"
+                    + " anyway: Videoserver RemoveParticipant failed with status 401"
+                    + " (unauthenticated): bad",
+                USER, MEETING),
+            log.getFormattedMessage());
       }
 
       @Test

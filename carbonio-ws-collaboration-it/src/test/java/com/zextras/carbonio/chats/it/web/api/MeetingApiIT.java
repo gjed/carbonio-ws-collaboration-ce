@@ -1274,6 +1274,40 @@ class MeetingApiIT {
 
     @Test
     @DisplayName(
+        "If the videoserver rejects the removal, the user still leaves the meeting and the error is"
+            + " only logged")
+    void leaveMeeting_testOkVideoServerRejection() throws Exception {
+      integrationTestUtils.generateAndSaveRoom(
+          Room.create()
+              .id(room1Id.toString())
+              .type(RoomTypeDto.GROUP)
+              .name("name")
+              .description("description"),
+          List.of(
+              RoomMemberField.create().id(user1Id).owner(true),
+              RoomMemberField.create().id(user2Id)));
+      UUID meetingId =
+          meetingTestUtils.generateAndSaveMeeting(
+              room1Id,
+              List.of(
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue)));
+      videoServerMockServer.mockRoomServiceError(
+          VideoServerMockServer.REMOVE_PARTICIPANT, 401, "unauthenticated");
+
+      MockHttpResponse response =
+          dispatcher.post(
+              url(meetingId), (String) null, Map.of("queue-id", user2Queue), user2Token);
+
+      assertEquals(204, response.getStatus());
+      assertTrue(
+          meetingTestUtils.getMeetingById(meetingId).orElseThrow().getParticipants().stream()
+              .noneMatch(participant -> user2Id.toString().equals(participant.getUserId())));
+      verifyRemoveParticipant(meetingId, user2Id);
+    }
+
+    @Test
+    @DisplayName(
         "Given a meeting identifier, the authenticated user correctly leaves the meeting as last"
             + " participant and the meeting is stopped")
     void leaveMeeting_testOkLastParticipant() throws Exception {

@@ -339,7 +339,15 @@ public class ParticipantServiceImpl implements ParticipantService {
             .type(EventType.MEETING_PARTICIPANT_LEFT)
             .sentDate(OffsetDateTime.now()));
     if (kicked) {
-      videoServerService.kickMeetingParticipant(participant.getUserId(), meeting.getId());
+      try {
+        videoServerService.kickMeetingParticipant(participant.getUserId(), meeting.getId());
+      } catch (RuntimeException e) {
+        ChatsLogger.warn(
+            String.format(
+                "Removal of kicked participant %s from videoserver room %s not scheduled",
+                participant.getUserId(), meeting.getId()),
+            e);
+      }
     }
     if (participantRepository.getByMeetingId(meeting.getId()).isEmpty()) {
       meetingService.stopMeeting(

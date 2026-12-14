@@ -4,6 +4,7 @@
 
 package com.zextras.carbonio.chats.core.service.impl;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -891,9 +892,9 @@ class ParticipantServiceImplTest {
 
     @Test
     @DisplayName(
-        "If the videoserver removal cannot be scheduled, the kicked user has already been removed"
-            + " and notified")
-    void kickMeetingParticipant_testErrorRemovalNotScheduledAfterTheNotification() {
+        "If the videoserver removal cannot be scheduled, the kick still completes: the user is"
+            + " removed and notified, and the meeting is still checked for emptiness")
+    void kickMeetingParticipant_testOkEvenIfTheRemovalCannotBeScheduled() {
       UserPrincipal currentUser = UserPrincipal.create(user1Id).queueId(user1Queue1);
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
@@ -902,11 +903,11 @@ class ParticipantServiceImplTest {
           .when(videoServerService)
           .kickMeetingParticipant(user4Id.toString(), permanentMeetingId.toString());
 
-      assertThrows(
-          VideoServerException.class,
+      assertDoesNotThrow(
           () ->
               participantService.kickMeetingParticipant(permanentMeetingId, user4Id, currentUser));
 
+      verify(participantRepository, times(1)).getByMeetingId(permanentMeetingId.toString());
       verify(participantRepository, times(1)).remove(participant4Session1);
       verify(eventDispatcher, times(1))
           .sendToUserExchange(

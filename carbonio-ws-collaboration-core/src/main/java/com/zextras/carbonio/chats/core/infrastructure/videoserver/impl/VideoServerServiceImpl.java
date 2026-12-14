@@ -7,6 +7,7 @@ package com.zextras.carbonio.chats.core.infrastructure.videoserver.impl;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.zextras.carbonio.chats.core.data.entity.Meeting;
+import com.zextras.carbonio.chats.core.exception.VideoServerException;
 import com.zextras.carbonio.chats.core.exception.VideoServerUnreachableException;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.DeferredVideoServerCalls;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerClient;
@@ -112,6 +113,12 @@ public class VideoServerServiceImpl implements VideoServerService {
                 ChatsLogger.warn(
                     String.format(
                         "Participant %s not removed from videoserver room %s: %s",
+                        userId, meetingId, e.getDebugInfo()));
+              } catch (VideoServerException e) {
+                ChatsLogger.warn(
+                    String.format(
+                        "Removal of participant %s from videoserver room %s failed, they leave the"
+                            + " meeting anyway: %s",
                         userId, meetingId, e.getDebugInfo()));
               }
             });
