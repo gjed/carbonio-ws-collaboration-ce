@@ -27,6 +27,7 @@ import com.zextras.carbonio.chats.core.utils.StringFormatUtils;
 import com.zextras.carbonio.chats.it.annotations.ApiIntegrationTest;
 import com.zextras.carbonio.chats.it.config.AppClock;
 import com.zextras.carbonio.chats.it.entity.ParticipantBuilder;
+import com.zextras.carbonio.chats.it.tools.DrainableDeferredVideoServerCalls;
 import com.zextras.carbonio.chats.it.tools.MongooseImMockServer;
 import com.zextras.carbonio.chats.it.tools.ResteasyRequestDispatcher;
 import com.zextras.carbonio.chats.it.tools.StorageMockServer;
@@ -86,6 +87,7 @@ public class RoomsApiIT {
   private final FileMetadataRepository fileMetadataRepository;
   private final RoomUserSettingsRepository roomUserSettingsRepository;
   private final VideoServerMockServer videoServerMockServer;
+  private final DrainableDeferredVideoServerCalls deferredVideoServerCalls;
   private final AppClock clock;
 
   public RoomsApiIT(
@@ -100,7 +102,8 @@ public class RoomsApiIT {
       Clock clock,
       RoomRepository roomRepository,
       RoomUserSettingsRepository roomUserSettingsRepository,
-      VideoServerMockServer videoServerMockServer) {
+      VideoServerMockServer videoServerMockServer,
+      DrainableDeferredVideoServerCalls deferredVideoServerCalls) {
     this.dispatcher = dispatcher;
     this.objectMapper = objectMapper;
     this.integrationTestUtils = integrationTestUtils;
@@ -111,6 +114,7 @@ public class RoomsApiIT {
     this.roomRepository = roomRepository;
     this.roomUserSettingsRepository = roomUserSettingsRepository;
     this.videoServerMockServer = videoServerMockServer;
+    this.deferredVideoServerCalls = deferredVideoServerCalls;
     this.dispatcher.getRegistry().addSingletonResource(roomsApi);
     this.clock = (AppClock) clock;
   }
@@ -1646,6 +1650,7 @@ public class RoomsApiIT {
       assertTrue(roomUserSettingsRepository.getByRoomId(roomId.toString()).isEmpty());
       assertTrue(meetingTestUtils.getMeetingById(meetingId).isEmpty());
       assertTrue(meetingTestUtils.getParticipant(meetingId, "user3Queue").isEmpty());
+      deferredVideoServerCalls.awaitIdle();
       videoServerMockServer.verify(
           videoServerMockServer.roomServiceRequest(
               VideoServerMockServer.DELETE_ROOM,
@@ -2986,6 +2991,7 @@ public class RoomsApiIT {
               .filter(s -> s.getUserId().equals(user2Id.toString()))
               .findAny()
               .isEmpty());
+      deferredVideoServerCalls.awaitIdle();
       videoServerMockServer.verify(
           videoServerMockServer.roomServiceRequest(
               VideoServerMockServer.DELETE_ROOM,

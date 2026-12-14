@@ -22,6 +22,7 @@ import com.zextras.carbonio.chats.core.data.type.MeetingType;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import com.zextras.carbonio.chats.it.annotations.ApiIntegrationTest;
 import com.zextras.carbonio.chats.it.entity.ParticipantBuilder;
+import com.zextras.carbonio.chats.it.tools.DrainableDeferredVideoServerCalls;
 import com.zextras.carbonio.chats.it.tools.ResteasyRequestDispatcher;
 import com.zextras.carbonio.chats.it.tools.VideoServerMockServer;
 import com.zextras.carbonio.chats.it.utils.IntegrationTestUtils;
@@ -64,6 +65,7 @@ class MeetingApiIT {
   private final ObjectMapper objectMapper;
   private final IntegrationTestUtils integrationTestUtils;
   private final VideoServerMockServer videoServerMockServer;
+  private final DrainableDeferredVideoServerCalls deferredVideoServerCalls;
 
   public MeetingApiIT(
       MeetingsApi meetingsApi,
@@ -72,13 +74,15 @@ class MeetingApiIT {
       MeetingTestUtils meetingTestUtils,
       ObjectMapper objectMapper,
       IntegrationTestUtils integrationTestUtils,
-      VideoServerMockServer videoServerMockServer) {
+      VideoServerMockServer videoServerMockServer,
+      DrainableDeferredVideoServerCalls deferredVideoServerCalls) {
     this.dispatcher = dispatcher;
     this.participantRepository = participantRepository;
     this.meetingTestUtils = meetingTestUtils;
     this.objectMapper = objectMapper;
     this.integrationTestUtils = integrationTestUtils;
     this.videoServerMockServer = videoServerMockServer;
+    this.deferredVideoServerCalls = deferredVideoServerCalls;
     this.dispatcher.getRegistry().addSingletonResource(meetingsApi);
   }
 
@@ -104,6 +108,18 @@ class MeetingApiIT {
             "{\"room\":\"%s\",\"identity\":\"%s\",\"revoke_token_ts\":\"${json-unit.any-number}\"}",
             meetingId, userId),
         VerificationTimes.once());
+  }
+
+  private void verifyNoRemoveParticipant(UUID meetingId, UUID userId) {
+    verifyRoomService(
+        VideoServerMockServer.REMOVE_PARTICIPANT,
+        String.format("{\"room\":\"%s\",\"identity\":\"%s\"}", meetingId, userId),
+        VerificationTimes.exactly(0));
+  }
+
+  private void verifyDeleteRoom(UUID meetingId, VerificationTimes times) {
+    verifyRoomService(
+        VideoServerMockServer.DELETE_ROOM, String.format("{\"room\":\"%s\"}", meetingId), times);
   }
 
   private static UUID user1Id;
@@ -351,15 +367,47 @@ class MeetingApiIT {
               true);
       MockHttpResponse response = dispatcher.post(url(meeting1Id), user1Token);
       assertEquals(200, response.getStatus());
+      verifyDeleteRoom(meeting1Id, VerificationTimes.exactly(0));
       MeetingDto meeting =
           objectMapper.readValue(response.getContentAsString(), new TypeReference<>() {});
       assertEquals(meeting1Id, meeting.getId());
       assertEquals(false, meeting.isActive());
       assertEquals(0, meeting.getParticipants().size());
+      deferredVideoServerCalls.awaitIdle();
+      verifyDeleteRoom(meeting1Id, VerificationTimes.once());
+    }
+
+    @Test
+    @DisplayName("A meeting restarted before its room is deleted keeps the room")
+    void stopMeeting_testOkRestartedWithinTheGraceKeepsItsRoom() throws Exception {
+      integrationTestUtils.generateAndSaveRoom(
+          Room.create()
+              .id(room1Id.toString())
+              .type(RoomTypeDto.GROUP)
+              .name("room1")
+              .description("Room one"),
+          List.of(RoomMemberField.create().id(user1Id).owner(true)));
+      UUID meeting1Id =
+          meetingTestUtils.generateAndSaveMeeting(
+              room1Id,
+              MeetingType.PERMANENT,
+              List.of(ParticipantBuilder.create(user1Id, user1Queue)),
+              true);
+
+      assertEquals(200, dispatcher.post(url(meeting1Id), user1Token).getStatus());
+      assertEquals(
+          200,
+          dispatcher
+              .post(String.format("/meetings/%s/start", meeting1Id), user1Token)
+              .getStatus());
+      deferredVideoServerCalls.awaitIdle();
+
+      assertTrue(meetingTestUtils.getMeetingById(meeting1Id).orElseThrow().getActive());
       verifyRoomService(
-          VideoServerMockServer.DELETE_ROOM,
-          String.format("{\"room\":\"%s\"}", meeting1Id),
+          VideoServerMockServer.CREATE_ROOM,
+          String.format("{\"name\":\"%s\"}", meeting1Id),
           VerificationTimes.once());
+      verifyDeleteRoom(meeting1Id, VerificationTimes.exactly(0));
     }
 
     @Test
@@ -385,6 +433,8 @@ class MeetingApiIT {
 
       assertEquals(200, response.getStatus());
       assertFalse(meetingTestUtils.getMeetingById(meeting1Id).orElseThrow().getActive());
+      deferredVideoServerCalls.awaitIdle();
+      verifyDeleteRoom(meeting1Id, VerificationTimes.once());
     }
 
     @Test
@@ -410,11 +460,15 @@ class MeetingApiIT {
 
       assertEquals(200, response.getStatus());
       assertFalse(meetingTestUtils.getMeetingById(meeting1Id).orElseThrow().getActive());
+      deferredVideoServerCalls.awaitIdle();
+      verifyDeleteRoom(meeting1Id, VerificationTimes.once());
     }
 
     @Test
-    @DisplayName("If the videoserver rejects the room deletion, it returns a status code 424")
-    void stopMeeting_testErrorVideoServerRejection() throws Exception {
+    @DisplayName(
+        "If the videoserver rejects the room deletion, the meeting is stopped anyway: the deletion"
+            + " runs after the response and its failure is only logged")
+    void stopMeeting_testOkVideoServerRejection() throws Exception {
       integrationTestUtils.generateAndSaveRoom(
           Room.create()
               .id(room1Id.toString())
@@ -433,7 +487,10 @@ class MeetingApiIT {
 
       MockHttpResponse response = dispatcher.post(url(meeting1Id), user1Token);
 
-      assertEquals(424, response.getStatus());
+      assertEquals(200, response.getStatus());
+      assertFalse(meetingTestUtils.getMeetingById(meeting1Id).orElseThrow().getActive());
+      deferredVideoServerCalls.awaitIdle();
+      verifyDeleteRoom(meeting1Id, VerificationTimes.once());
     }
   }
 
@@ -819,10 +876,8 @@ class MeetingApiIT {
       assertEquals(0, response.getOutput().length);
       assertTrue(meetingTestUtils.getMeetingById(meetingId).isEmpty());
       assertEquals(0, participantRepository.getByMeetingId(meetingId.toString()).size());
-      verifyRoomService(
-          VideoServerMockServer.DELETE_ROOM,
-          String.format("{\"room\":\"%s\"}", meetingId),
-          VerificationTimes.once());
+      deferredVideoServerCalls.awaitIdle();
+      verifyDeleteRoom(meetingId, VerificationTimes.once());
     }
 
     @Test
@@ -1002,7 +1057,8 @@ class MeetingApiIT {
               .orElseThrow();
       assertFalse(newParticipant.hasAudioStreamOn());
       assertFalse(newParticipant.hasVideoStreamOn());
-      verifyRemoveParticipant(meetingId, user1Id);
+      deferredVideoServerCalls.awaitIdle();
+      verifyNoRemoveParticipant(meetingId, user1Id);
     }
 
     @Test
@@ -1474,9 +1530,55 @@ class MeetingApiIT {
               url(meetingId), body(user2Id), Map.of("queue-id", user1Queue), user1Token);
 
       assertEquals(204, response.getStatus());
+      verifyNoRemoveParticipant(meetingId, user2Id);
       assertEquals(0, response.getOutput().length);
       assertFalse(isUser2Participant(meetingId));
+      deferredVideoServerCalls.awaitIdle();
       verifyRemoveParticipant(meetingId, user2Id);
+    }
+
+    @Test
+    @DisplayName(
+        "A kicked participant who joins again before the removal keeps the new videoserver"
+            + " connection")
+    void kickMeetingParticipant_testOkRejoinWithinTheGrace() throws Exception {
+      integrationTestUtils.generateAndSaveRoom(
+          Room.create()
+              .id(room1Id.toString())
+              .type(RoomTypeDto.GROUP)
+              .name("name")
+              .description("description"),
+          List.of(
+              RoomMemberField.create().id(user1Id).owner(true),
+              RoomMemberField.create().id(user2Id)));
+      UUID meetingId =
+          meetingTestUtils.generateAndSaveMeeting(
+              room1Id,
+              MeetingType.PERMANENT,
+              List.of(
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue)),
+              true);
+
+      assertEquals(
+          204,
+          dispatcher
+              .post(url(meetingId), body(user2Id), Map.of("queue-id", user1Queue), user1Token)
+              .getStatus());
+      assertEquals(
+          200,
+          dispatcher
+              .post(
+                  String.format("/meetings/%s/join", meetingId),
+                  objectMapper.writeValueAsString(
+                      JoinSettingsDto.create().audioStreamEnabled(false).videoStreamEnabled(false)),
+                  Map.of("queue-id", user2Queue),
+                  user2Token)
+              .getStatus());
+      deferredVideoServerCalls.awaitIdle();
+
+      assertTrue(isUser2Participant(meetingId));
+      verifyNoRemoveParticipant(meetingId, user2Id);
     }
 
     @Test
