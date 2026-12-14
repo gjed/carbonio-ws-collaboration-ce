@@ -62,7 +62,7 @@ SPDX-License-Identifier: AGPL-3.0-only
         <failsafeArgLine/>
         <sonar.coverage.jacoco.xmlReportPaths>${maven.multiModuleProjectDirectory}/target/site/jacoco-all-tests/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <!-- Carbonio User Management REST SDK -->
-        <carbonio-user-management-rest-sdk.version>1.3.9-1</carbonio-user-management-rest-sdk.version>
+        <carbonio-user-management-rest-sdk.version>1.4.12</carbonio-user-management-rest-sdk.version>
         <!-- Storages -->
         <storages-sdk.version>0.0.16</storages-sdk.version>
         <!-- Previewer -->
@@ -72,9 +72,7 @@ SPDX-License-Identifier: AGPL-3.0-only
              codebase, so it must now be declared explicitly. -->
         <io.vavr.version>0.11.0</io.vavr.version>
         <!-- Jetty -->
-        <org.eclipse.jetty.version>12.0.19</org.eclipse.jetty.version>
-        <org.eclipse.jetty.servlet.version>12.0.19</org.eclipse.jetty.servlet.version>
-        <org.eclipse.jetty.websocket.version>12.0.19</org.eclipse.jetty.websocket.version>
+        <org.eclipse.jetty.version>12.1.16</org.eclipse.jetty.version>
         <!-- Guice -->
         <com.google.inject.version>7.0.0</com.google.inject.version>
         <!-- Rest easy -->
@@ -89,16 +87,16 @@ SPDX-License-Identifier: AGPL-3.0-only
         <org.postgresql.version>42.7.11</org.postgresql.version>
         <!-- Logging -->
         <org.slf4j-api.version>2.0.20</org.slf4j-api.version>
-        <logback-classic.version>1.5.34</logback-classic.version>
+        <logback-classic.version>1.6.8</logback-classic.version>
         <!-- Jackson -->
-        <com.fasterxml.jackson.version>2.22.0</com.fasterxml.jackson.version>
-        <com.fasterxml.jackson.annotations.version>2.22</com.fasterxml.jackson.annotations.version>
+        <com.fasterxml.jackson.version>2.23.0</com.fasterxml.jackson.version>
+        <com.fasterxml.jackson.annotations.version>2.23</com.fasterxml.jackson.annotations.version>
         <org.openapitools.jackson-databind-nullable.version>0.2.13</org.openapitools.jackson-databind-nullable.version>
         <!-- Utilities -->
-        <org.apache.commons.lang3.version>3.20.0</org.apache.commons.lang3.version>
+        <org.apache.commons.lang3.version>3.22.0</org.apache.commons.lang3.version>
         <org.apache.commons.text.version>1.15.0</org.apache.commons.text.version>
         <com.vdurmont.version>3.1.0</com.vdurmont.version>
-        <org.yaml.version>2.4</org.yaml.version>
+        <org.yaml.version>2.7</org.yaml.version>
         <!-- Open api-->
         <io.swagger.version>1.6.17</io.swagger.version>
         <org.hibernate.validator.version>8.0.6.Final</org.hibernate.validator.version>
@@ -112,28 +110,28 @@ SPDX-License-Identifier: AGPL-3.0-only
         <jakarta.websocket-api.version>2.2.0</jakarta.websocket-api.version>
         <jakarta.el>5.0.0-M1</jakarta.el>
         <!-- Cache -->
-        <caffeine.cache.version>3.2.4</caffeine.cache.version>
+        <caffeine.cache.version>3.3.1</caffeine.cache.version>
         <!-- Tests dependency -->
         <!-- JUnit Jupiter -->
-        <org.junit.jupiter.version>5.11.2</org.junit.jupiter.version>
+        <org.junit.jupiter.version>5.14.5</org.junit.jupiter.version>
         <org.junit-pioneer.version>2.3.0</org.junit-pioneer.version>
         <!-- Mockito -->
-        <org.mockito.version>5.14.1</org.mockito.version>
+        <org.mockito.version>5.25.0</org.mockito.version>
         <!-- Integration Tests dependency -->
         <org.testcontainers.version>2.0.5</org.testcontainers.version>
         <org.testcontainers.junit.jupiter.version>1.21.4</org.testcontainers.junit.jupiter.version>
         <org.testcontainers.postgresql.version>1.21.4</org.testcontainers.postgresql.version>
         <org.mock-server.version>5.15.0</org.mock-server.version>
-        <org.awaitility.version>4.3.0</org.awaitility.version>
+        <org.awaitility.version>4.4.0</org.awaitility.version>
         <!-- Plugins -->
         <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
         <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
-        <maven-surefire-plugin.version>3.5.6</maven-surefire-plugin.version>
+        <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
-        <maven-failsafe-plugin.version>3.5.6</maven-failsafe-plugin.version>
+        <maven-failsafe-plugin.version>3.6.1</maven-failsafe-plugin.version>
         <ebean-maven-plugin.version>15.12.0</ebean-maven-plugin.version>
-        <versions-maven-plugin.version>2.21.0</versions-maven-plugin.version>
-        <flatten-maven-plugin.version>1.7.3</flatten-maven-plugin.version>
+        <versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
+        <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
     </properties>
 
     <dependencyManagement>
@@ -189,13 +187,13 @@ SPDX-License-Identifier: AGPL-3.0-only
             <dependency>
                 <groupId>org.eclipse.jetty.ee10</groupId>
                 <artifactId>jetty-ee10-servlet</artifactId>
-                <version>${org.eclipse.jetty.servlet.version}</version>
+                <version>${org.eclipse.jetty.version}</version>
             </dependency>
 
             <dependency>
                 <groupId>org.eclipse.jetty.ee10.websocket</groupId>
                 <artifactId>jetty-ee10-websocket-jakarta-server</artifactId>
-                <version>${org.eclipse.jetty.websocket.version}</version>
+                <version>${org.eclipse.jetty.version}</version>
             </dependency>
 
             <dependency>
