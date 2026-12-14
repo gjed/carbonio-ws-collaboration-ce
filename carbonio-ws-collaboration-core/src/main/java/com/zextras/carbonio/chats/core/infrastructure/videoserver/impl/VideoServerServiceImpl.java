@@ -172,8 +172,7 @@ public class VideoServerServiceImpl implements VideoServerService {
       return;
     }
     List<VideoServerParticipant.Track> microphones = participant.get().unmutedMicrophones();
-    microphones.forEach(
-        track -> client.get().mutePublishedTrack(room.get(), userId, track.sid()));
+    microphones.forEach(track -> client.get().mutePublishedTrack(room.get(), userId, track.sid()));
     if (!microphones.isEmpty()) {
       tellModeration(client.get(), room.get(), userId, "microphoneMuted", moderatorId);
     }

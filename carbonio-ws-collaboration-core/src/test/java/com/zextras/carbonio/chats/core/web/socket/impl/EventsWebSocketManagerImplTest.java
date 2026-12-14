@@ -49,8 +49,7 @@ class EventsWebSocketManagerImplTest {
     sessions = mock(EventWebSocketSessions.class);
     videoServerMonitor = mock(VideoServerMonitor.class);
 
-    manager =
-        new EventsWebSocketManagerImpl(objectMapper, migrator, sessions, videoServerMonitor);
+    manager = new EventsWebSocketManagerImpl(objectMapper, migrator, sessions, videoServerMonitor);
 
     session = mock(Session.class);
     HttpSession httpSession = mock(HttpSession.class);

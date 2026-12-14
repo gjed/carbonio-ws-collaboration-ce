@@ -115,8 +115,7 @@ class MeetingApiIT {
         VideoServerMockServer.REMOVE_PARTICIPANT,
         String.format(
             "{\"room\":\"%s\",\"identity\":\"%s\"}",
-            MeetingTestUtils.sessionRoomOf(meetingId),
-            userId),
+            MeetingTestUtils.sessionRoomOf(meetingId), userId),
         VerificationTimes.exactly(0));
   }
 

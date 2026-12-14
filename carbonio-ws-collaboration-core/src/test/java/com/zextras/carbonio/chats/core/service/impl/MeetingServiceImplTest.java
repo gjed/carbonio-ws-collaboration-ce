@@ -441,8 +441,7 @@ class MeetingServiceImplTest {
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString()),
               MeetingStopped.create().meetingId(meetingId));
-      stop.verify(videoServerService, times(1))
-          .stopMeeting(meetingId.toString(), SESSION_ROOM);
+      stop.verify(videoServerService, times(1)).stopMeeting(meetingId.toString(), SESSION_ROOM);
       verifyNoMoreInteractions(
           participantService, videoServerService, membersService, meetingRepository);
     }
@@ -488,8 +487,7 @@ class MeetingServiceImplTest {
       verify(meetingRepository, times(1)).update(updatedMeeting);
       verify(participantService, times(1)).clear(meetingId);
       verify(videoServerService, times(0)).startMeeting(any(), any());
-      verify(videoServerService, times(1))
-          .stopMeeting(meetingId.toString(), SESSION_ROOM);
+      verify(videoServerService, times(1)).stopMeeting(meetingId.toString(), SESSION_ROOM);
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString(), user3Id.toString()),
@@ -540,8 +538,7 @@ class MeetingServiceImplTest {
       meetingService.stopMeeting(currentUser, meetingId);
 
       verify(meetingRepository, times(1)).update(updatedMeeting);
-      verify(videoServerService, times(1))
-          .stopMeeting(meetingId.toString(), SESSION_ROOM);
+      verify(videoServerService, times(1)).stopMeeting(meetingId.toString(), SESSION_ROOM);
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString()),
@@ -651,9 +648,7 @@ class MeetingServiceImplTest {
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString()),
               MeetingStopped.create().meetingId(meetingId));
-      decline
-          .verify(videoServerService, times(1))
-          .stopMeeting(meetingId.toString(), SESSION_ROOM);
+      decline.verify(videoServerService, times(1)).stopMeeting(meetingId.toString(), SESSION_ROOM);
       assertFalse(meeting.getActive());
       verifyNoMoreInteractions(videoServerService);
     }
@@ -1016,10 +1011,7 @@ class MeetingServiceImplTest {
       verify(meetingRepository, times(1)).delete(meeting1);
       verify(roomService, times(1))
           .getRoomAndValidateUser(room1Id, UserPrincipal.create(user1Id), false);
-      verify(videoServerService, times(1))
-          .stopMeeting(
-              meeting1Id.toString(),
-              null);
+      verify(videoServerService, times(1)).stopMeeting(meeting1Id.toString(), null);
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString(), user3Id.toString()),

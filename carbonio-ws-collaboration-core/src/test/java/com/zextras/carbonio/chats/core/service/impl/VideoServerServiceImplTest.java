@@ -565,8 +565,7 @@ class VideoServerServiceImplTest {
 
         service.setHandRaised(USER, MEETING, false, null);
 
-        verify(meetingNode)
-            .updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
+        verify(meetingNode).updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
       }
 
       @Test
@@ -575,8 +574,7 @@ class VideoServerServiceImplTest {
 
         service.setHandRaised(USER, MEETING, false, null);
 
-        verify(meetingNode)
-            .updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
+        verify(meetingNode).updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
         verify(meetingNode, never()).sendData(any(), any(), any(), any());
       }
 
@@ -631,8 +629,7 @@ class VideoServerServiceImplTest {
             .sendData(any(), any(), any(), any());
 
         assertDoesNotThrow(() -> service.setHandRaised(USER, MEETING, false, OTHER_USER));
-        verify(meetingNode)
-            .updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
+        verify(meetingNode).updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
       }
 
       @Test
@@ -661,8 +658,7 @@ class VideoServerServiceImplTest {
             assertThrows(
                 VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true, null));
 
-        assertEquals(
-            USER + " is not connected to videoserver room " + ROOM, error.getDebugInfo());
+        assertEquals(USER + " is not connected to videoserver room " + ROOM, error.getDebugInfo());
         verify(meetingNode, never()).updateParticipantAttributes(any(), any(), any());
       }
 

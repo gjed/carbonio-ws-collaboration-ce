@@ -101,12 +101,11 @@ public class VideoServerPresence {
       return true;
     }
     Optional<Meeting> meeting =
-        meetingRepository
-            .getBySessionRoom(room)
-            .filter(m -> Boolean.TRUE.equals(m.getActive()));
+        meetingRepository.getBySessionRoom(room).filter(m -> Boolean.TRUE.equals(m.getActive()));
     if (meeting.isEmpty()) {
       ChatsLogger.debug(
-          String.format("Videoserver webhook %s ignored: no active meeting has room %s", type, room));
+          String.format(
+              "Videoserver webhook %s ignored: no active meeting has room %s", type, room));
       return true;
     }
     JsonNode participant = event.path("participant");

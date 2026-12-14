@@ -52,8 +52,7 @@ class VideoServerWebhookApiIT {
   private final Clock clock;
 
   private final UUID user1Id = MockedAccount.getAccount(MockedAccountType.SNOOPY).getUUID();
-  private final UUID user2Id =
-      MockedAccount.getAccount(MockedAccountType.CHARLIE_BROWN).getUUID();
+  private final UUID user2Id = MockedAccount.getAccount(MockedAccountType.CHARLIE_BROWN).getUUID();
   private final UUID roomId = UUID.fromString("7b0c2a51-31f5-4c1e-9a7e-3f1f0a2b4c5d");
   private UUID meetingId;
 
@@ -220,7 +219,8 @@ class VideoServerWebhookApiIT {
     MockHttpResponse response =
         post(
             body,
-            Map.of("Authorization", token("another-secret-of-the-same-length-000000", sha256(body))));
+            Map.of(
+                "Authorization", token("another-secret-of-the-same-length-000000", sha256(body))));
 
     assertEquals(401, response.getStatus());
     assertTrue(isParticipant(user2Id));

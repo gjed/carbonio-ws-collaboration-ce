@@ -14,8 +14,7 @@ import java.util.Optional;
 public interface VideoServerClient {
 
   /**
-   * Creates the room if missing. A non-null metadata replaces the metadata of an existing room
-   * too.
+   * Creates the room if missing. A non-null metadata replaces the metadata of an existing room too.
    */
   void createRoom(String room, @Nullable String metadata);
 

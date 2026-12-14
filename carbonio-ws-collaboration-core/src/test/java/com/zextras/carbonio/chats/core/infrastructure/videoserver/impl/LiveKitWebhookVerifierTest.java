@@ -120,8 +120,7 @@ class LiveKitWebhookVerifierTest {
 
   @Test
   void bearerPrefixOrGarbage_isRejected() throws Exception {
-    assertRejected(
-        "the token is not base64url", "Bearer " + token(KEY, SECRET, sha256(BODY), NOW));
+    assertRejected("the token is not base64url", "Bearer " + token(KEY, SECRET, sha256(BODY), NOW));
     assertRejected("the Authorization header is not a JWT", "not-a-token");
   }
 
@@ -136,8 +135,7 @@ class LiveKitWebhookVerifierTest {
   }
 
   /** The token livekit-server's webhook notifier sends: valid for 5 minutes from issuedAt. */
-  static String token(String key, String secret, String sha256, Instant issuedAt)
-      throws Exception {
+  static String token(String key, String secret, String sha256, Instant issuedAt) throws Exception {
     ObjectMapper objectMapper = new ObjectMapper();
     Map<String, Object> claims = new LinkedHashMap<>();
     claims.put("iss", key);

@@ -50,8 +50,7 @@ class VideoServerPresenceTest {
   private final ParticipantService participantService = mock(ParticipantService.class);
   private final VideoServerService videoServerService = mock(VideoServerService.class);
   private final ScheduledExecutorService scheduler = mock(ScheduledExecutorService.class);
-  private final Meeting meeting =
-      Meeting.create().id(MEETING).active(true).sessionRoom(ROOM);
+  private final Meeting meeting = Meeting.create().id(MEETING).active(true).sessionRoom(ROOM);
   private Instant now = NOW;
   private final VideoServerPresence presence;
 

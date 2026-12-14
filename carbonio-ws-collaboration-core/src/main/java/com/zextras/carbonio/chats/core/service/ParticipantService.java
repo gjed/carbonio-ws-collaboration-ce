@@ -48,5 +48,4 @@ public interface ParticipantService {
   void clear(UUID meetingId);
 
   Optional<Participant> getByQueueId(UUID queueId);
-
 }

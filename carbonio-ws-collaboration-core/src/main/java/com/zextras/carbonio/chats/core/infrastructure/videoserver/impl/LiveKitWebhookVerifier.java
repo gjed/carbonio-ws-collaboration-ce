@@ -42,8 +42,8 @@ public class LiveKitWebhookVerifier {
   }
 
   /**
-   * Accepts the body only when the token is an unexpired HS256 JWT issued by the configured API key,
-   * signed with its secret, whose {@code sha256} claim is the base64 SHA-256 of the body.
+   * Accepts the body only when the token is an unexpired HS256 JWT issued by the configured API
+   * key, signed with its secret, whose {@code sha256} claim is the base64 SHA-256 of the body.
    *
    * @throws UnauthorizedException otherwise
    */
@@ -117,8 +117,7 @@ public class LiveKitWebhookVerifier {
 
   private static String bodyHash(byte[] body) {
     try {
-      return Base64.getEncoder()
-          .encodeToString(MessageDigest.getInstance("SHA-256").digest(body));
+      return Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(body));
     } catch (GeneralSecurityException e) {
       throw new IllegalStateException("SHA-256 is not available", e);
     }
