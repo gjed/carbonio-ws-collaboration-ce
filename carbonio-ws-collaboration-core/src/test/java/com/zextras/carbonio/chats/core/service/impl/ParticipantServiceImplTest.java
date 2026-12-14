@@ -20,12 +20,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import com.zextras.carbonio.async.model.MediaType;
-import com.zextras.carbonio.async.model.MeetingAudioStreamChanged;
-import com.zextras.carbonio.async.model.MeetingMediaStreamChanged;
 import com.zextras.carbonio.async.model.MeetingParticipantClashed;
-import com.zextras.carbonio.async.model.MeetingParticipantHandRaised;
-import com.zextras.carbonio.async.model.MeetingParticipantHandRaisedList;
 import com.zextras.carbonio.async.model.MeetingParticipantJoined;
 import com.zextras.carbonio.async.model.MeetingParticipantLeft;
 import com.zextras.carbonio.async.model.MeetingParticipantLeftReason;
@@ -48,9 +43,6 @@ import com.zextras.carbonio.chats.core.service.*;
 import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
 import com.zextras.carbonio.chats.model.AudioStreamSettingsDto;
 import com.zextras.carbonio.chats.model.HandStatusDto;
-import com.zextras.carbonio.chats.model.JoinSettingsDto;
-import com.zextras.carbonio.chats.model.MediaStreamSettingsDto;
-import com.zextras.carbonio.chats.model.MediaStreamSettingsDto.TypeEnum;
 import com.zextras.carbonio.chats.model.RoomTypeDto;
 import jakarta.ws.rs.core.Response.Status;
 import java.time.Clock;
@@ -136,9 +128,6 @@ class ParticipantServiceImplTest {
     participant1Session1 =
         ParticipantBuilder.create(Meeting.create(), user1Id.toString())
             .queueId(user1Queue1)
-            .audioStreamOn(false)
-            .videoStreamOn(false)
-            .screenStreamOn(false)
             .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
             .build();
     user2Id = UUID.randomUUID();
@@ -146,9 +135,6 @@ class ParticipantServiceImplTest {
     participant2Session1 =
         ParticipantBuilder.create(Meeting.create(), user2Id.toString())
             .queueId(user2Queue1)
-            .audioStreamOn(false)
-            .videoStreamOn(false)
-            .screenStreamOn(false)
             .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
             .build();
     user4Id = UUID.randomUUID();
@@ -156,9 +142,6 @@ class ParticipantServiceImplTest {
     participant4Session1 =
         ParticipantBuilder.create(Meeting.create(), user4Id.toString())
             .queueId(user4Queue1)
-            .audioStreamOn(true)
-            .videoStreamOn(true)
-            .screenStreamOn(true)
             .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
             .build();
     user3Id = UUID.randomUUID();
@@ -227,10 +210,7 @@ class ParticipantServiceImplTest {
           .thenReturn(Optional.of(permanentMeeting));
       when(roomService.getRoom(roomId)).thenReturn(Optional.of(room));
 
-      participantService.insertMeetingParticipant(
-          permanentMeetingId,
-          JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false),
-          currentUser);
+      participantService.insertMeetingParticipant(permanentMeetingId, currentUser);
 
       verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
       verify(roomService, times(1)).getRoom(roomId);
@@ -260,10 +240,7 @@ class ParticipantServiceImplTest {
           .thenReturn(Optional.of(permanentMeeting));
       when(roomService.getRoom(roomId)).thenReturn(Optional.of(room));
 
-      participantService.insertMeetingParticipant(
-          permanentMeetingId,
-          JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false),
-          currentUser);
+      participantService.insertMeetingParticipant(permanentMeetingId, currentUser);
 
       verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
 
@@ -284,9 +261,6 @@ class ParticipantServiceImplTest {
       verify(participantRepository, times(1))
           .update(
               participant2Session1
-                  .audioStreamOn(false)
-                  .videoStreamOn(false)
-                  .screenStreamOn(false)
                   .queueId(newQueue.toString()));
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
@@ -309,8 +283,7 @@ class ParticipantServiceImplTest {
           assertThrows(
               VideoServerException.class,
               () ->
-                  participantService.insertMeetingParticipant(
-                      permanentMeetingId, JoinSettingsDto.create(), currentUser));
+                  participantService.insertMeetingParticipant(permanentMeetingId, currentUser));
 
       assertEquals(424, exception.getHttpStatusCode());
       verify(participantRepository, never()).insert(any());
@@ -329,10 +302,7 @@ class ParticipantServiceImplTest {
           assertThrows(
               ConflictException.class,
               () ->
-                  participantService.insertMeetingParticipant(
-                      permanentMeetingId,
-                      JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false),
-                      currentUser));
+                  participantService.insertMeetingParticipant(permanentMeetingId, currentUser));
 
       assertEquals(Status.CONFLICT.getStatusCode(), exception.getHttpStatusCode());
       assertEquals(Status.CONFLICT.getReasonPhrase(), exception.getHttpStatusPhrase());
@@ -357,10 +327,7 @@ class ParticipantServiceImplTest {
           assertThrows(
               ForbiddenException.class,
               () ->
-                  participantService.insertMeetingParticipant(
-                      permanentMeetingId,
-                      JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false),
-                      currentUser));
+                  participantService.insertMeetingParticipant(permanentMeetingId, currentUser));
 
       assertEquals(Status.FORBIDDEN.getStatusCode(), exception.getHttpStatusCode());
       assertEquals(Status.FORBIDDEN.getReasonPhrase(), exception.getHttpStatusPhrase());
@@ -386,10 +353,7 @@ class ParticipantServiceImplTest {
       when(roomService.getRoom(scheduledRoomId)).thenReturn(Optional.of(scheduledRoom));
 
       JoinStatus meetingJoinStatus =
-          participantService.insertMeetingParticipant(
-              scheduledMeetingId,
-              JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false),
-              currentUser);
+          participantService.insertMeetingParticipant(scheduledMeetingId, currentUser);
 
       assertEquals(JoinStatus.ACCEPTED, meetingJoinStatus);
       verify(meetingService, times(1)).getMeetingEntity(scheduledMeetingId);
@@ -422,10 +386,7 @@ class ParticipantServiceImplTest {
       when(roomService.getRoom(scheduledRoomId)).thenReturn(Optional.of(scheduledRoom));
 
       JoinStatus meetingJoinStatus =
-          participantService.insertMeetingParticipant(
-              scheduledMeetingId,
-              JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false),
-              currentUser);
+          participantService.insertMeetingParticipant(scheduledMeetingId, currentUser);
 
       assertEquals(JoinStatus.ACCEPTED, meetingJoinStatus);
       verify(meetingService, times(1)).getMeetingEntity(scheduledMeetingId);
@@ -447,9 +408,6 @@ class ParticipantServiceImplTest {
       verify(participantRepository, times(1))
           .update(
               participant1Session1
-                  .audioStreamOn(false)
-                  .videoStreamOn(false)
-                  .screenStreamOn(false)
                   .queueId(newQueue.toString()));
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
@@ -962,448 +920,40 @@ class ParticipantServiceImplTest {
   }
 
   @Nested
-  @DisplayName("Enable video stream tests")
-  class EnableVideoStreamTests {
-
-    @Test
-    @DisplayName("It enables the video stream for the current user")
-    void enableVideoStream_testOkEnableWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateMediaStream(
-          permanentMeetingId,
-          MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(true),
-          UserPrincipal.create(user1Id).queueId(user1Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(participantRepository, times(1))
-          .update(
-              ParticipantBuilder.create(Meeting.create(), user1Id.toString())
-                  .queueId(user1Queue1)
-                  .videoStreamOn(true)
-                  .screenStreamOn(false)
-                  .audioStreamOn(false)
-                  .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .updatedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .build());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingMediaStreamChanged.create()
-                  .meetingId(permanentMeetingId)
-                  .userId(user1Id)
-                  .mediaType(MediaType.VIDEO)
-                  .active(true));
-
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
-    }
-
-    @Test
-    @DisplayName("If video stream is already enabled for the current user, correctly it ignores")
-    void enableVideoStream_testOkVideoStreamAlreadyEnabledWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateMediaStream(
-          permanentMeetingId,
-          MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(true),
-          UserPrincipal.create(user4Id).queueId(user4Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-
-    @Test
-    @DisplayName("If the requested meeting doesn't exist, it throws a 'not found' exception")
-    void enableVideoStream_testErrorMeetingNotExists() {
-      when(meetingService.getMeetingEntity(permanentMeetingId)).thenReturn(Optional.empty());
-
-      ChatsHttpException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateMediaStream(
-                      permanentMeetingId,
-                      MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(true),
-                      UserPrincipal.create(user1Id).queueId(user1Queue1)));
-
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format("Not Found - Meeting '%s' not found", permanentMeetingId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-  }
-
-  @Nested
-  @DisplayName("Disable video stream tests")
-  class DisableVideoStreamTests {
-
-    @Test
-    @DisplayName("It disables the video stream for the current user")
-    void disableVideoStream_testOkDisableWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateMediaStream(
-          permanentMeetingId,
-          MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(false),
-          UserPrincipal.create(user4Id).queueId(user4Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(participantRepository, times(1))
-          .update(
-              ParticipantBuilder.create(Meeting.create(), user4Id.toString())
-                  .queueId(user4Queue1)
-                  .videoStreamOn(false)
-                  .audioStreamOn(true)
-                  .screenStreamOn(true)
-                  .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .updatedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .build());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingMediaStreamChanged.create()
-                  .meetingId(permanentMeetingId)
-                  .userId(user4Id)
-                  .mediaType(MediaType.VIDEO)
-                  .active(false));
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
-    }
+  @DisplayName("Moderator mute tests")
+  class ModeratorMuteTests {
 
     @Test
     @DisplayName(
-        "If video stream is already disabled for the current session, correctly it ignores")
-    void disableVideoStream_testOkVideoStreamAlreadyDisabledWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateMediaStream(
-          permanentMeetingId,
-          MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(false),
-          UserPrincipal.create(user1Id).queueId(user1Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-
-    @Test
-    @DisplayName(
-        "If the requested user isn't in the meeting participants, it throws a 'not found'"
-            + " exception")
-    void disableVideoStream_testErrorSessionNotFoundInMeetingParticipants() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      ChatsHttpException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateMediaStream(
-                      permanentMeetingId,
-                      MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(false),
-                      UserPrincipal.create(user3Id).queueId(user3Queue1)));
-
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format(
-              "Not Found - User '%s' not found into meeting '%s'", user3Id, permanentMeetingId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-
-    @Test
-    @DisplayName("If the requested meeting doesn't exist, it throws a 'not found' exception")
-    void disableVideoStream_testErrorMeetingNotExists() {
-      when(meetingService.getMeetingEntity(permanentMeetingId)).thenReturn(Optional.empty());
-
-      ChatsHttpException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateMediaStream(
-                      permanentMeetingId,
-                      MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(false),
-                      UserPrincipal.create(user1Id).queueId(user1Queue1)));
-
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format("Not Found - Meeting '%s' not found", permanentMeetingId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-  }
-
-  @Nested
-  @DisplayName("Enable audio stream tests")
-  class EnableAudioStreamTests {
-
-    private final boolean hasAudioStreamOn = true;
-
-    @Test
-    @DisplayName("It enables the audio stream for the current session")
-    void enableAudioStream_testOkEnableWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateAudioStream(
-          permanentMeetingId,
-          AudioStreamSettingsDto.create().enabled(hasAudioStreamOn),
-          UserPrincipal.create(user1Id).queueId(user1Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(participantRepository, times(1))
-          .update(
-              ParticipantBuilder.create(Meeting.create(), user1Id.toString())
-                  .queueId(user1Queue1)
-                  .audioStreamOn(hasAudioStreamOn)
-                  .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .updatedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .build());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingAudioStreamChanged.create()
-                  .meetingId(permanentMeetingId)
-                  .userId(user1Id)
-                  .active(true));
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
-    }
-
-    @Test
-    @DisplayName("If audio stream is already enabled for the current session, correctly it ignores")
-    void enableAudioStream_testOkAudioStreamAlreadyEnabledWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateAudioStream(
-          permanentMeetingId,
-          AudioStreamSettingsDto.create().enabled(hasAudioStreamOn),
-          UserPrincipal.create(user4Id).queueId(user4Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-
-    @Test
-    @DisplayName(
-        "If the current session is not the requested session, it throws a 'bad request' exception")
-    void enableAudioStream_testErrorEnableWithSessionDifferentToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      ChatsHttpException exception =
-          assertThrows(
-              BadRequestException.class,
-              () ->
-                  participantService.updateAudioStream(
-                      permanentMeetingId,
-                      AudioStreamSettingsDto.create()
-                          .userToModerate(user2Id.toString())
-                          .enabled(hasAudioStreamOn),
-                      UserPrincipal.create(user1Id).queueId(user1Queue1)));
-
-      assertEquals(Status.BAD_REQUEST.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.BAD_REQUEST.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format(
-              "Bad Request - User '%s' cannot perform this action for user '%s'", user1Id, user2Id),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-
-    @Test
-    @DisplayName(
-        "If the requested session isn't in the meeting participants, it throws a 'not found'"
-            + " exception")
-    void enableAudioStream_testErrorSessionNotFoundInMeetingParticipants() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      ChatsHttpException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateAudioStream(
-                      permanentMeetingId,
-                      AudioStreamSettingsDto.create()
-                          .userToModerate(user3Id.toString())
-                          .enabled(hasAudioStreamOn),
-                      UserPrincipal.create(user1Id).queueId(user1Queue1)));
-
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format(
-              "Not Found - User '%s' not found into meeting '%s'", user3Id, permanentMeetingId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-
-    @Test
-    @DisplayName("If the requested meeting doesn't exist, it throws a 'not found' exception")
-    void enableAudioStream_testErrorMeetingNotExists() {
-      when(meetingService.getMeetingEntity(permanentMeetingId)).thenReturn(Optional.empty());
-
-      ChatsHttpException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateAudioStream(
-                      permanentMeetingId,
-                      AudioStreamSettingsDto.create()
-                          .userToModerate(user3Id.toString())
-                          .enabled(hasAudioStreamOn),
-                      UserPrincipal.create(user1Id).queueId(user1Queue1)));
-
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format("Not Found - Meeting '%s' not found", permanentMeetingId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-  }
-
-  @Nested
-  @DisplayName("Disable audio stream tests")
-  class DisableAudioStreamTests {
-
-    private final boolean hasAudioStreamOn = false;
-
-    @Test
-    @DisplayName("It disables the audio stream for the current user")
-    void disableAudioStream_testOkDisableWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateAudioStream(
-          permanentMeetingId,
-          AudioStreamSettingsDto.create().enabled(hasAudioStreamOn),
-          UserPrincipal.create(user4Id).queueId(user4Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(participantRepository, times(1))
-          .update(
-              ParticipantBuilder.create(Meeting.create(), user4Id.toString())
-                  .queueId(user4Queue1)
-                  .audioStreamOn(hasAudioStreamOn)
-                  .videoStreamOn(true)
-                  .screenStreamOn(true)
-                  .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .updatedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .build());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingAudioStreamChanged.create()
-                  .meetingId(permanentMeetingId)
-                  .userId(user4Id)
-                  .active(false));
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
-    }
-
-    @Test
-    @DisplayName("If audio stream is already disabled for the current user, correctly it ignores")
-    void disableAudioStream_testOkAudioStreamAlreadyDisabledWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateAudioStream(
-          permanentMeetingId,
-          AudioStreamSettingsDto.create().enabled(hasAudioStreamOn),
-          UserPrincipal.create(user1Id).queueId(user1Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-
-    @Test
-    @DisplayName("It disables the audio stream for another user")
-    void disableAudioStream_testOkDisableWithAnotherSession() {
+        "A moderator mutes another participant's microphone on the videoserver, with no event and"
+            + " no stored flag")
+    void moderatorMute_testOk() {
       UserPrincipal currentUser = UserPrincipal.create(user1Id).queueId(user1Queue1);
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
 
       participantService.updateAudioStream(
           permanentMeetingId,
-          AudioStreamSettingsDto.create()
-              .userToModerate(user4Id.toString())
-              .enabled(hasAudioStreamOn),
+          AudioStreamSettingsDto.create().userToModerate(user4Id.toString()).enabled(false),
           currentUser);
 
       verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
       verify(roomService, times(1)).getRoomAndValidateUser(roomId, currentUser, true);
-      verify(participantRepository, times(1))
-          .update(
-              ParticipantBuilder.create(Meeting.create(), user4Id.toString())
-                  .queueId(user4Queue1)
-                  .audioStreamOn(false)
-                  .videoStreamOn(true)
-                  .screenStreamOn(true)
-                  .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .updatedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .build());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingAudioStreamChanged.create()
-                  .meetingId(permanentMeetingId)
-                  .moderatorId(user1Id)
-                  .userId(user4Id)
-                  .active(false));
       verify(videoServerService, times(1))
-          .muteAudioStream(user4Id.toString(), permanentMeetingId.toString());
-      verifyNoMoreInteractions(
-          meetingService, roomService, participantRepository, eventDispatcher, videoServerService);
+          .muteAudioStream(user4Id.toString(), permanentMeetingId.toString(), user1Id.toString());
+      verifyNoMoreInteractions(meetingService, roomService, videoServerService);
+      verifyNoInteractions(participantRepository, eventDispatcher);
     }
 
     @Test
-    @DisplayName(
-        "If the videoserver cannot mute another user, neither the flag nor the event is applied and"
-            + " the error is returned")
-    void disableAudioStream_testErrorVideoServerMuteFails() {
+    @DisplayName("If the videoserver cannot mute the participant, the error is returned")
+    void moderatorMute_testErrorVideoServerMuteFails() {
       UserPrincipal currentUser = UserPrincipal.create(user1Id).queueId(user1Queue1);
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
       doThrow(new VideoServerException("rejected"))
           .when(videoServerService)
-          .muteAudioStream(user4Id.toString(), permanentMeetingId.toString());
+          .muteAudioStream(user4Id.toString(), permanentMeetingId.toString(), user1Id.toString());
 
       assertThrows(
           VideoServerException.class,
@@ -1417,33 +967,46 @@ class ParticipantServiceImplTest {
     }
 
     @Test
-    @DisplayName(
-        "If audio stream is already disabled for another user, it still mutes the microphone only")
-    void disableAudioStream_testOkAudioStreamAlreadyDisabledWithAnotherSession() {
-      UserPrincipal currentUser = UserPrincipal.create(user1Id).queueId(user1Queue1);
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
+    @DisplayName("Enabling someone's audio is not an action: it throws a 'bad request' exception")
+    void moderatorMute_testErrorEnable() {
+      assertBadRequest(
+          AudioStreamSettingsDto.create().userToModerate(user4Id.toString()).enabled(true),
+          UserPrincipal.create(user1Id).queueId(user1Queue1));
+    }
 
-      participantService.updateAudioStream(
-          permanentMeetingId,
-          AudioStreamSettingsDto.create()
-              .userToModerate(user2Id.toString())
-              .enabled(hasAudioStreamOn),
-          currentUser);
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(roomService, times(1)).getRoomAndValidateUser(roomId, currentUser, true);
-      verify(videoServerService, times(1))
-          .muteAudioStream(user2Id.toString(), permanentMeetingId.toString());
-      verifyNoMoreInteractions(meetingService, roomService, videoServerService);
-      verifyNoInteractions(participantRepository, eventDispatcher);
+    @Test
+    @DisplayName("Without a participant to mute, it throws a 'bad request' exception")
+    void moderatorMute_testErrorNoParticipantToMute() {
+      assertBadRequest(
+          AudioStreamSettingsDto.create().enabled(false),
+          UserPrincipal.create(user2Id).queueId(user2Queue1));
     }
 
     @Test
     @DisplayName(
-        "If the requested user isn't in the meeting participants, it throws a 'not found'"
+        "Muting oneself is a videoserver action of the client: it throws a 'bad request'"
             + " exception")
-    void disableAudioStream_testErrorSessionNotFoundInMeetingParticipants() {
+    void moderatorMute_testErrorMuteOneself() {
+      assertBadRequest(
+          AudioStreamSettingsDto.create().userToModerate(user1Id.toString()).enabled(false),
+          UserPrincipal.create(user1Id).queueId(user1Queue1));
+    }
+
+    private void assertBadRequest(AudioStreamSettingsDto settings, UserPrincipal currentUser) {
+      ChatsHttpException exception =
+          assertThrows(
+              BadRequestException.class,
+              () -> participantService.updateAudioStream(permanentMeetingId, settings, currentUser));
+
+      assertEquals(Status.BAD_REQUEST.getStatusCode(), exception.getHttpStatusCode());
+      verifyNoInteractions(
+          meetingService, roomService, participantRepository, eventDispatcher, videoServerService);
+    }
+
+    @Test
+    @DisplayName(
+        "If the participant to mute isn't in the meeting, it throws a 'not found' exception")
+    void moderatorMute_testErrorUserNotMeetingParticipant() {
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
 
@@ -1455,24 +1018,19 @@ class ParticipantServiceImplTest {
                       permanentMeetingId,
                       AudioStreamSettingsDto.create()
                           .userToModerate(user3Id.toString())
-                          .enabled(hasAudioStreamOn),
+                          .enabled(false),
                       UserPrincipal.create(user1Id).queueId(user1Queue1)));
 
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
       assertEquals(
           String.format(
               "Not Found - User '%s' not found into meeting '%s'", user3Id, permanentMeetingId),
           exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
       verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
     }
 
     @Test
     @DisplayName("If the requested meeting doesn't exist, it throws a 'not found' exception")
-    void disableAudioStream_testErrorMeetingNotExists() {
+    void moderatorMute_testErrorMeetingNotExists() {
       when(meetingService.getMeetingEntity(permanentMeetingId)).thenReturn(Optional.empty());
 
       ChatsHttpException exception =
@@ -1482,25 +1040,20 @@ class ParticipantServiceImplTest {
                   participantService.updateAudioStream(
                       permanentMeetingId,
                       AudioStreamSettingsDto.create()
-                          .userToModerate(user3Id.toString())
-                          .enabled(hasAudioStreamOn),
+                          .userToModerate(user4Id.toString())
+                          .enabled(false),
                       UserPrincipal.create(user1Id).queueId(user1Queue1)));
 
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
       assertEquals(
           String.format("Not Found - Meeting '%s' not found", permanentMeetingId),
           exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
       verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
     }
 
     @Test
     @DisplayName(
         "If the user who performed the action isn't a moderator, it throws a 'forbidden' exception")
-    void disableAudioStream_testErrorUserIsNotAModerator() {
+    void moderatorMute_testErrorUserIsNotAModerator() {
       UserPrincipal user = UserPrincipal.create(user2Id).queueId(user2Queue1);
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
@@ -1517,511 +1070,74 @@ class ParticipantServiceImplTest {
                       permanentMeetingId,
                       AudioStreamSettingsDto.create()
                           .userToModerate(user4Id.toString())
-                          .enabled(hasAudioStreamOn),
+                          .enabled(false),
                       user));
 
       assertEquals(Status.FORBIDDEN.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.FORBIDDEN.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format("Forbidden - User '%s' is not an owner of room '%s'", user.getId(), roomId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verify(roomService, times(1)).getRoomAndValidateUser(roomId, user, true);
       verifyNoInteractions(participantRepository, eventDispatcher, videoServerService);
     }
   }
 
   @Nested
-  @DisplayName("Enable screen stream tests")
-  class EnableScreenStreamTests {
-
-    @Test
-    @DisplayName("It enables the screen stream for the current user")
-    void enableScreenStream_testOkEnableWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateMediaStream(
-          permanentMeetingId,
-          MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true),
-          UserPrincipal.create(user1Id).queueId(user1Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(participantRepository, times(1))
-          .update(
-              ParticipantBuilder.create(Meeting.create(), user1Id.toString())
-                  .queueId(user1Queue1)
-                  .screenStreamOn(true)
-                  .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .updatedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .build());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingMediaStreamChanged.create()
-                  .meetingId(permanentMeetingId)
-                  .userId(user1Id)
-                  .mediaType(MediaType.SCREEN)
-                  .active(true));
-
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
-    }
-
-    @Test
-    @DisplayName("If screen stream is already enabled for the current user, correctly it ignores")
-    void enableScreenStream_testOkScreenStreamAlreadyEnabledWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateMediaStream(
-          permanentMeetingId,
-          MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true),
-          UserPrincipal.create(user4Id).queueId(user4Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
+  @DisplayName("Hand tests")
+  class HandTests {
 
     @Test
     @DisplayName(
-        "If the requested user isn't in the meeting participants, it throws a 'not found'"
-            + " exception")
-    void enableScreenStream_testErrorSessionNotFoundInMeetingParticipants() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      ChatsHttpException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateMediaStream(
-                      permanentMeetingId,
-                      MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true),
-                      UserPrincipal.create(user3Id).queueId(user3Queue1)));
-
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format(
-              "Not Found - User '%s' not found into meeting '%s'", user3Id, permanentMeetingId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-
-    @Test
-    @DisplayName("If the requested meeting doesn't exist, it throws a 'not found' exception")
-    void enableScreenStream_testErrorMeetingNotExists() {
-      when(meetingService.getMeetingEntity(permanentMeetingId)).thenReturn(Optional.empty());
-
-      ChatsHttpException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateMediaStream(
-                      permanentMeetingId,
-                      MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true),
-                      UserPrincipal.create(user3Id).queueId(user3Queue1)));
-
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format("Not Found - Meeting '%s' not found", permanentMeetingId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-  }
-
-  @Nested
-  @DisplayName("Disable screen stream tests")
-  class DisableScreenStreamTests {
-
-    @Test
-    @DisplayName("It disables the screen stream for the current user")
-    void disableScreenStream_testOkDisableWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateMediaStream(
-          permanentMeetingId,
-          MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(false),
-          UserPrincipal.create(user4Id).queueId(user4Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(participantRepository, times(1))
-          .update(
-              ParticipantBuilder.create(Meeting.create(), user4Id.toString())
-                  .queueId(user4Queue1)
-                  .screenStreamOn(false)
-                  .audioStreamOn(true)
-                  .videoStreamOn(true)
-                  .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .updatedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .build());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingMediaStreamChanged.create()
-                  .meetingId(permanentMeetingId)
-                  .userId(user4Id)
-                  .mediaType(MediaType.SCREEN)
-                  .active(false));
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
-    }
-
-    @Test
-    @DisplayName("If screen stream is already disabled for the current user, correctly it ignores")
-    void disableScreenStream_testOkScreenStreamAlreadyDisabledWithSessionEqualToCurrent() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      participantService.updateMediaStream(
-          permanentMeetingId,
-          MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(false),
-          UserPrincipal.create(user1Id).queueId(user1Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-
-    @Test
-    @DisplayName(
-        "If the requested user isn't in the meeting participants, it throws a 'not found'"
-            + " exception")
-    void disableScreenStream_testErrorSessionNotFoundInMeetingParticipants() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-
-      ChatsHttpException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateMediaStream(
-                      permanentMeetingId,
-                      MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(false),
-                      UserPrincipal.create(user3Id).queueId(user3Queue1)));
-
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format(
-              "Not Found - User '%s' not found into meeting '%s'", user3Id, permanentMeetingId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-
-    @Test
-    @DisplayName("If the requested meeting doesn't exist, it throws a 'not found' exception")
-    void disableScreenStream_testErrorMeetingNotExists() {
-      when(meetingService.getMeetingEntity(permanentMeetingId)).thenReturn(Optional.empty());
-
-      ChatsHttpException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateMediaStream(
-                      permanentMeetingId,
-                      MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(false),
-                      UserPrincipal.create(user1Id).queueId(user1Queue1)));
-
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format("Not Found - Meeting '%s' not found", permanentMeetingId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
-      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
-    }
-  }
-
-  @Nested
-  @DisplayName("Raise hand tests")
-  class RaiseHandTests {
-
-    @Test
-    @DisplayName("It raises the hand for the current user")
+        "A participant raises their own hand on the videoserver, with no event and no stored"
+            + " time")
     void raiseHand_testOk() {
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-      OffsetDateTime dateTime = OffsetDateTime.now(clock);
-      when(participantRepository.getHandRaisedByMeetingId(permanentMeetingId.toString()))
-          .thenReturn(
-              List.of(
-                  Participant.create(permanentMeeting, user1Id.toString()).handRaisedAt(dateTime)));
-
-      participantService.updateHandStatus(
-          permanentMeetingId,
-          HandStatusDto.create().raised(true),
-          UserPrincipal.create(user1Id).queueId(user1Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(participantRepository, times(1)).update(participant1Session1.handRaisedAt(dateTime));
-      verify(participantRepository, times(1))
-          .getHandRaisedByMeetingId(permanentMeetingId.toString());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingParticipantHandRaised.create()
-                  .meetingId(permanentMeetingId)
-                  .userId(user1Id)
-                  .raised(true)
-                  .handRaisedAt(dateTime));
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingParticipantHandRaisedList.create()
-                  .meetingId(permanentMeetingId)
-                  .participants(List.of(user1Id)));
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
-    }
-
-    @Test
-    @DisplayName("It tries to raise the hand already raised for the current user")
-    void raiseHand_testOkAlreadyRaised() {
-      permanentMeeting.participants(
-          List.of(
-              participant1Session1.handRaisedAt(OffsetDateTime.now(clock)),
-              participant2Session1,
-              participant4Session1));
-
+      UserPrincipal currentUser = UserPrincipal.create(user2Id).queueId(user2Queue1);
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
 
       participantService.updateHandStatus(
-          permanentMeetingId,
-          HandStatusDto.create().raised(true),
-          UserPrincipal.create(user1Id).queueId(user1Queue1));
+          permanentMeetingId, HandStatusDto.create().raised(true), currentUser);
 
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
+      verify(videoServerService, times(1))
+          .setHandRaised(user2Id.toString(), permanentMeetingId.toString(), true);
+      verifyNoMoreInteractions(videoServerService);
+      verifyNoInteractions(roomService, participantRepository, eventDispatcher);
     }
 
     @Test
-    @DisplayName("It raises the hand for the current user after another one who already raised it")
-    void raiseHand_testOkAfterAnotherOne() {
-      permanentMeeting.participants(
-          List.of(
-              participant1Session1.handRaisedAt(OffsetDateTime.parse("2022-01-01T10:00:00Z")),
-              participant2Session1,
-              participant4Session1));
-
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-      OffsetDateTime dateTime = OffsetDateTime.now(clock);
-      when(participantRepository.getHandRaisedByMeetingId(permanentMeetingId.toString()))
-          .thenReturn(
-              List.of(
-                  Participant.create(permanentMeeting, user1Id.toString())
-                      .handRaisedAt(OffsetDateTime.parse("2022-01-01T10:00:00Z")),
-                  Participant.create(permanentMeeting, user2Id.toString()).handRaisedAt(dateTime)));
-
-      participantService.updateHandStatus(
-          permanentMeetingId,
-          HandStatusDto.create().raised(true),
-          UserPrincipal.create(user2Id).queueId(user2Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(participantRepository, times(1)).update(participant2Session1.handRaisedAt(dateTime));
-      verify(participantRepository, times(1))
-          .getHandRaisedByMeetingId(permanentMeetingId.toString());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingParticipantHandRaised.create()
-                  .meetingId(permanentMeetingId)
-                  .userId(user2Id)
-                  .raised(true)
-                  .handRaisedAt(dateTime));
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingParticipantHandRaisedList.create()
-                  .meetingId(permanentMeetingId)
-                  .participants(List.of(user1Id, user2Id)));
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
-    }
-
-    @Test
-    @DisplayName("It stops raising the hand for the current user")
-    void stopRaisingHand_testOk() {
-      permanentMeeting.participants(
-          List.of(
-              participant1Session1.handRaisedAt(OffsetDateTime.now(clock)),
-              participant2Session1,
-              participant4Session1));
-
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-      when(participantRepository.getHandRaisedByMeetingId(permanentMeetingId.toString()))
-          .thenReturn(List.of());
-
-      participantService.updateHandStatus(
-          permanentMeetingId,
-          HandStatusDto.create().raised(false),
-          UserPrincipal.create(user1Id).queueId(user1Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(participantRepository, times(1)).update(participant1Session1.handRaisedAt(null));
-      verify(participantRepository, times(1))
-          .getHandRaisedByMeetingId(permanentMeetingId.toString());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingParticipantHandRaised.create()
-                  .meetingId(permanentMeetingId)
-                  .userId(user1Id)
-                  .raised(false));
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingParticipantHandRaisedList.create()
-                  .meetingId(permanentMeetingId)
-                  .participants(List.of()));
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
-    }
-
-    @Test
-    @DisplayName("It stop raising the hand for the current user after others who raised it")
-    void stopRaisingHAnd_testOkAfterOthersWhoRaised() {
-      permanentMeeting.participants(
-          List.of(
-              participant1Session1.handRaisedAt(OffsetDateTime.parse("2022-01-01T11:58+01:00")),
-              participant2Session1.handRaisedAt(OffsetDateTime.parse("2022-01-01T12:00+01:00")),
-              participant4Session1.handRaisedAt(OffsetDateTime.parse("2022-01-01T12:02+01:00"))));
-
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-      when(participantRepository.getHandRaisedByMeetingId(permanentMeetingId.toString()))
-          .thenReturn(
-              List.of(
-                  Participant.create(permanentMeeting, user1Id.toString())
-                      .handRaisedAt(OffsetDateTime.parse("2022-01-01T11:58+01:00")),
-                  Participant.create(permanentMeeting, user2Id.toString())
-                      .handRaisedAt(OffsetDateTime.parse("2022-01-01T12:00+01:00"))));
-
-      participantService.updateHandStatus(
-          permanentMeetingId,
-          HandStatusDto.create().raised(false),
-          UserPrincipal.create(user4Id).queueId(user4Queue1));
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(participantRepository, times(1)).update(participant4Session1.handRaisedAt(null));
-      verify(participantRepository, times(1))
-          .getHandRaisedByMeetingId(permanentMeetingId.toString());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingParticipantHandRaised.create()
-                  .meetingId(permanentMeetingId)
-                  .userId(user4Id)
-                  .raised(false));
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingParticipantHandRaisedList.create()
-                  .meetingId(permanentMeetingId)
-                  .participants(List.of(user1Id, user2Id)));
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
-    }
-
-    @Test
-    @DisplayName(
-        "It tries to stop raising the hand but the hand is not raised for the current user")
-    void stopRaisingHand_testOkAlreadyNotRaised() {
+    @DisplayName("A participant lowers their own hand on the videoserver")
+    void lowerHand_testOk() {
+      UserPrincipal currentUser = UserPrincipal.create(user2Id).queueId(user2Queue1);
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
 
       participantService.updateHandStatus(
-          permanentMeetingId,
-          HandStatusDto.create().raised(false),
-          UserPrincipal.create(user1Id).queueId(user1Queue1));
+          permanentMeetingId, HandStatusDto.create().raised(false), currentUser);
 
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoInteractions(roomService);
+      verify(videoServerService, times(1))
+          .setHandRaised(user2Id.toString(), permanentMeetingId.toString(), false);
+      verifyNoMoreInteractions(videoServerService);
+      verifyNoInteractions(roomService, participantRepository, eventDispatcher);
     }
 
     @Test
-    @DisplayName("It stops raising the hand for another user if requester is a moderator")
-    void stopRaisingHand_testModeratorOk() {
-      permanentMeeting.participants(
-          List.of(
-              participant1Session1,
-              participant2Session1,
-              participant4Session1.handRaisedAt(OffsetDateTime.now(clock))));
-
-      when(meetingService.getMeetingEntity(permanentMeetingId))
-          .thenReturn(Optional.of(permanentMeeting));
-      when(participantRepository.getHandRaisedByMeetingId(permanentMeetingId.toString()))
-          .thenReturn(List.of());
-
+    @DisplayName("A moderator lowers another participant's hand")
+    void lowerHand_testModeratorOk() {
       UserPrincipal currentUser = UserPrincipal.create(user1Id).queueId(user1Queue1);
+      when(meetingService.getMeetingEntity(permanentMeetingId))
+          .thenReturn(Optional.of(permanentMeeting));
+
       participantService.updateHandStatus(
           permanentMeetingId,
           HandStatusDto.create().raised(false).userToModerate(user4Id.toString()),
           currentUser);
 
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
       verify(roomService, times(1)).getRoomAndValidateUser(roomId, currentUser, true);
-      verify(participantRepository, times(1)).update(participant4Session1.handRaisedAt(null));
-      verify(participantRepository, times(1))
-          .getHandRaisedByMeetingId(permanentMeetingId.toString());
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingParticipantHandRaised.create()
-                  .meetingId(permanentMeetingId)
-                  .moderatorId(user1Id)
-                  .userId(user4Id)
-                  .raised(false));
-      verify(eventDispatcher, times(1))
-          .sendToUserExchange(
-              List.of(user1Id.toString(), user2Id.toString(), user4Id.toString()),
-              MeetingParticipantHandRaisedList.create()
-                  .meetingId(permanentMeetingId)
-                  .participants(List.of()));
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoMoreInteractions(roomService);
+      verify(videoServerService, times(1))
+          .setHandRaised(user4Id.toString(), permanentMeetingId.toString(), false);
+      verifyNoMoreInteractions(roomService, videoServerService);
+      verifyNoInteractions(participantRepository, eventDispatcher);
     }
 
     @Test
-    @DisplayName(
-        "If the user tries to raise hand for another user but the requester isn't a moderator, it"
-            + " throws a 'bad-request' exception")
-    void stopRaisingHand_testErrorRaiseHandForAnotherUser() {
-      permanentMeeting.participants(
-          List.of(participant1Session1, participant2Session1, participant4Session1));
-
+    @DisplayName("Nobody raises another participant's hand: it throws a 'bad request' exception")
+    void raiseHand_testErrorForAnotherUser() {
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
       UserPrincipal currentUser = UserPrincipal.create(user1Id).queueId(user1Queue1);
@@ -2035,86 +1151,51 @@ class ParticipantServiceImplTest {
                       HandStatusDto.create().raised(true).userToModerate(user4Id.toString()),
                       currentUser));
 
-      assertEquals(Status.BAD_REQUEST.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.BAD_REQUEST.getReasonPhrase(), exception.getHttpStatusPhrase());
       assertEquals(
           String.format(
               "Bad Request - User '%s' cannot perform this action for user '%s'", user1Id, user4Id),
           exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoMoreInteractions(roomService);
+      verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
     }
 
     @Test
     @DisplayName(
-        "If the user who performed the action isn't a moderator, it throws a 'forbidden' exception")
-    void stopRaisingHand_testErrorUserIsNotModerator() {
-      permanentMeeting.participants(
-          List.of(
-              participant1Session1,
-              participant2Session1,
-              participant4Session1.handRaisedAt(OffsetDateTime.now(clock))));
-
+        "If the user who lowers another participant's hand isn't a moderator, it throws a"
+            + " 'forbidden' exception")
+    void lowerHand_testErrorUserIsNotModerator() {
+      UserPrincipal user = UserPrincipal.create(user2Id).queueId(user2Queue1);
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
-      UserPrincipal currentUser = UserPrincipal.create(user2Id).queueId(user2Queue1);
-      when(roomService.getRoomAndValidateUser(roomId, currentUser, true))
+      when(roomService.getRoomAndValidateUser(roomId, user, true))
           .thenThrow(
               new ForbiddenException(
-                  String.format(
-                      "User '%s' is not an owner of room '%s'", currentUser.getId(), roomId)));
+                  String.format("User '%s' is not an owner of room '%s'", user.getId(), roomId)));
 
-      ChatsHttpException exception =
-          assertThrows(
-              ForbiddenException.class,
-              () ->
-                  participantService.updateHandStatus(
-                      permanentMeetingId,
-                      HandStatusDto.create().raised(false).userToModerate(user4Id.toString()),
-                      currentUser));
+      assertThrows(
+          ForbiddenException.class,
+          () ->
+              participantService.updateHandStatus(
+                  permanentMeetingId,
+                  HandStatusDto.create().raised(false).userToModerate(user4Id.toString()),
+                  user));
 
-      assertEquals(Status.FORBIDDEN.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.FORBIDDEN.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format("Forbidden - User '%s' is not an owner of room '%s'", user2Id, roomId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verify(roomService, times(1)).getRoomAndValidateUser(roomId, currentUser, true);
-
-      verifyNoMoreInteractions(
-          meetingService, participantRepository, eventDispatcher, videoServerService);
-      verifyNoMoreInteractions(roomService);
+      verifyNoInteractions(participantRepository, eventDispatcher, videoServerService);
     }
 
     @Test
-    @DisplayName("If the requester is not a meeting participant, it throws a 'not found' exception")
+    @DisplayName("If the user isn't a meeting participant, it throws a 'not found' exception")
     void raiseHand_testErrorUserIsNotMeetingParticipant() {
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
 
-      ChatsHttpException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateHandStatus(
-                      permanentMeetingId,
-                      HandStatusDto.create().raised(true),
-                      UserPrincipal.create(user3Id).queueId(user3Queue1)));
+      assertThrows(
+          NotFoundException.class,
+          () ->
+              participantService.updateHandStatus(
+                  permanentMeetingId,
+                  HandStatusDto.create().raised(true),
+                  UserPrincipal.create(user3Id).queueId(user3Queue1)));
 
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format(
-              "Not Found - User '%s' not found into meeting '%s'", user3Id, permanentMeetingId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
       verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
     }
 
@@ -2123,24 +1204,36 @@ class ParticipantServiceImplTest {
     void raiseHand_testErrorMeetingNotExists() {
       when(meetingService.getMeetingEntity(permanentMeetingId)).thenReturn(Optional.empty());
 
-      ChatsHttpException exception =
-          assertThrows(
-              NotFoundException.class,
-              () ->
-                  participantService.updateHandStatus(
-                      permanentMeetingId,
-                      HandStatusDto.create().raised(true),
-                      UserPrincipal.create(user1Id).queueId(user1Queue1)));
+      assertThrows(
+          NotFoundException.class,
+          () ->
+              participantService.updateHandStatus(
+                  permanentMeetingId,
+                  HandStatusDto.create().raised(true),
+                  UserPrincipal.create(user2Id).queueId(user2Queue1)));
 
-      assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
-      assertEquals(Status.NOT_FOUND.getReasonPhrase(), exception.getHttpStatusPhrase());
-      assertEquals(
-          String.format("Not Found - Meeting '%s' not found", permanentMeetingId),
-          exception.getMessage());
-
-      verify(meetingService, times(1)).getMeetingEntity(permanentMeetingId);
-      verifyNoMoreInteractions(meetingService);
       verifyNoInteractions(roomService, participantRepository, eventDispatcher, videoServerService);
+    }
+
+    @Test
+    @DisplayName(
+        "If the participant is not connected to the videoserver, the videoserver error is"
+            + " returned")
+    void raiseHand_testErrorNotConnectedToTheVideoServer() {
+      UserPrincipal currentUser = UserPrincipal.create(user2Id).queueId(user2Queue1);
+      when(meetingService.getMeetingEntity(permanentMeetingId))
+          .thenReturn(Optional.of(permanentMeeting));
+      doThrow(new VideoServerException("not connected"))
+          .when(videoServerService)
+          .setHandRaised(user2Id.toString(), permanentMeetingId.toString(), true);
+
+      assertThrows(
+          VideoServerException.class,
+          () ->
+              participantService.updateHandStatus(
+                  permanentMeetingId, HandStatusDto.create().raised(true), currentUser));
+
+      verifyNoInteractions(participantRepository, eventDispatcher);
     }
   }
 

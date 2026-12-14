@@ -5,8 +5,10 @@
 package com.zextras.carbonio.chats.core.infrastructure.videoserver;
 
 import java.util.List;
+import java.util.Map;
 
-public record VideoServerParticipant(String identity, List<Track> tracks) {
+public record VideoServerParticipant(
+    String identity, List<Track> tracks, Map<String, String> attributes) {
 
   public static final String MICROPHONE = "MICROPHONE";
 

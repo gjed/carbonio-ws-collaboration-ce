@@ -9,8 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -30,9 +28,7 @@ import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerMon
 import com.zextras.carbonio.chats.core.service.MeetingService;
 import com.zextras.carbonio.chats.core.service.ParticipantService;
 import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
-import com.zextras.carbonio.chats.model.JoinSettingsDto;
 import com.zextras.carbonio.chats.model.MediaConnectionDto;
-import com.zextras.carbonio.chats.model.MediaStreamSettingsDto;
 import com.zextras.carbonio.chats.model.NewMeetingDataDto;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
@@ -141,11 +137,11 @@ class MeetingsApiServiceImplTest {
   @Test
   void authenticatedUserJoinMeeting() throws Exception {
     when(securityContext.getUserPrincipal()).thenReturn(user1);
-    when(participantService.insertMeetingParticipant(meetingId, JoinSettingsDto.create(), user1))
+    when(participantService.insertMeetingParticipant(meetingId, user1))
         .thenReturn(JoinStatus.ACCEPTED);
 
     Response response =
-        meetingsApiService.joinMeeting(meetingId, JoinSettingsDto.create(), securityContext);
+        meetingsApiService.joinMeeting(meetingId, securityContext);
 
     assertEquals(Status.OK.getStatusCode(), response.getStatus());
   }
@@ -167,7 +163,7 @@ class MeetingsApiServiceImplTest {
 
     assertThrows(
         ForbiddenException.class,
-        () -> meetingsApiService.joinMeeting(meetingId, JoinSettingsDto.create(), securityContext));
+        () -> meetingsApiService.joinMeeting(meetingId, securityContext));
   }
 
   @Test
@@ -179,7 +175,7 @@ class MeetingsApiServiceImplTest {
 
     assertThrows(
         EventDispatcherException.class,
-        () -> meetingsApiService.joinMeeting(meetingId, JoinSettingsDto.create(), securityContext));
+        () -> meetingsApiService.joinMeeting(meetingId, securityContext));
   }
 
   @Test
@@ -192,24 +188,6 @@ class MeetingsApiServiceImplTest {
     assertThrows(
         EventDispatcherException.class,
         () -> meetingsApiService.startMeeting(meetingId, securityContext));
-  }
-
-  @Test
-  void messageBrokerDownBlocksUpdateMediaStream() {
-    doThrow(new EventDispatcherException("Message broker is down"))
-        .when(videoServerMonitor)
-        .checkAvailability();
-    when(securityContext.getUserPrincipal()).thenReturn(user1);
-
-    assertThrows(
-        EventDispatcherException.class,
-        () ->
-            meetingsApiService.updateMediaStream(
-                meetingId,
-                com.zextras.carbonio.chats.model.MediaStreamSettingsDto.create()
-                    .enabled(false)
-                    .type(com.zextras.carbonio.chats.model.MediaStreamSettingsDto.TypeEnum.VIDEO),
-                securityContext));
   }
 
   @Test
@@ -290,17 +268,5 @@ class MeetingsApiServiceImplTest {
     assertThrows(
         NotFoundException.class,
         () -> meetingsApiService.getMediaConnection(meetingId, securityContext));
-  }
-
-  @Test
-  void updateMediaStream_enablingWithoutAnSdp_isAccepted() throws Exception {
-    when(securityContext.getUserPrincipal()).thenReturn(user1);
-    MediaStreamSettingsDto settings =
-        MediaStreamSettingsDto.create().enabled(true).type(MediaStreamSettingsDto.TypeEnum.VIDEO);
-
-    Response response = meetingsApiService.updateMediaStream(meetingId, settings, securityContext);
-
-    assertEquals(Status.NO_CONTENT.getStatusCode(), response.getStatus());
-    verify(participantService, times(1)).updateMediaStream(meetingId, settings, user1);
   }
 }

@@ -1600,9 +1600,7 @@ public class RoomsApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               roomId,
               List.of(
-                  ParticipantBuilder.create(user1Id, "user3Queue")
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user1Id, "user3Queue")));
       integrationTestUtils.updateRoom(room.meetingId(meetingId.toString()));
       mongooseImMockServer.mockRemoveRoomMember(roomId.toString(), user1Id.toString(), true);
       mongooseImMockServer.mockRemoveRoomMember(roomId.toString(), user2Id.toString(), true);
@@ -1635,9 +1633,7 @@ public class RoomsApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               roomId,
               List.of(
-                  ParticipantBuilder.create(user1Id, "user3Queue")
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user1Id, "user3Queue")));
       integrationTestUtils.updateRoom(room.meetingId(meetingId.toString()));
       mongooseImMockServer.mockRemoveRoomMember(roomId.toString(), user1Id.toString(), true);
       mongooseImMockServer.mockRemoveRoomMember(roomId.toString(), user2Id.toString(), true);
@@ -4075,15 +4071,9 @@ public class RoomsApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               roomId,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue.toString())
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, UUID.randomUUID().toString())
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, UUID.randomUUID().toString())
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user1Id, user1Queue.toString()),
+                  ParticipantBuilder.create(user2Id, UUID.randomUUID().toString()),
+                  ParticipantBuilder.create(user3Id, UUID.randomUUID().toString())));
 
       MockHttpResponse response = dispatcher.get(url(roomId), user1Token);
 
@@ -4120,8 +4110,6 @@ public class RoomsApiIT {
       assertTrue(participant1.isPresent());
       assertEquals(user1Id, participant1.get().getUserId());
       assertEquals(user1Queue.toString(), participant1.get().getQueueId());
-      assertTrue(participant1.get().isVideoStreamEnabled());
-      assertTrue(participant1.get().isAudioStreamEnabled());
     }
 
     @Test

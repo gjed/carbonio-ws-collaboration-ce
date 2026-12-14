@@ -26,6 +26,8 @@ public class VideoServerMockServer extends ClientAndServer implements CloseableR
   public static final String GET_PARTICIPANT = "GetParticipant";
   public static final String MUTE_PUBLISHED_TRACK = "MutePublishedTrack";
   public static final String UPDATE_ROOM_METADATA = "UpdateRoomMetadata";
+  public static final String UPDATE_PARTICIPANT = "UpdateParticipant";
+  public static final String SEND_DATA = "SendData";
 
   private static final List<String> ROOM_SERVICE_METHODS =
       List.of(
@@ -34,7 +36,9 @@ public class VideoServerMockServer extends ClientAndServer implements CloseableR
           REMOVE_PARTICIPANT,
           GET_PARTICIPANT,
           MUTE_PUBLISHED_TRACK,
-          UPDATE_ROOM_METADATA);
+          UPDATE_ROOM_METADATA,
+          UPDATE_PARTICIPANT,
+          SEND_DATA);
   private static final String NOT_FOUND_BODY = "{\"code\":\"not_found\",\"msg\":\"not found\"}";
 
   public VideoServerMockServer(Integer... ports) {
@@ -84,6 +88,14 @@ public class VideoServerMockServer extends ClientAndServer implements CloseableR
             "{\"identity\":\"%s\",\"tracks\":[{\"sid\":\"%s\",\"type\":\"AUDIO\","
                 + "\"source\":\"MICROPHONE\",\"muted\":%s}]}",
             identity, trackSid, muted));
+  }
+
+  public void mockConnectedParticipant(String identity, String attributesJson) {
+    mockRoomService(
+        GET_PARTICIPANT,
+        200,
+        String.format(
+            "{\"identity\":\"%s\",\"tracks\":[],\"attributes\":%s}", identity, attributesJson));
   }
 
   public HttpRequest roomServiceRequest(String method) {

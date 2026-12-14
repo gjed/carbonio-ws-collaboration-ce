@@ -7,12 +7,7 @@ package com.zextras.carbonio.chats.core.service.impl;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.zextras.carbonio.async.model.EventType;
-import com.zextras.carbonio.async.model.MediaType;
-import com.zextras.carbonio.async.model.MeetingAudioStreamChanged;
-import com.zextras.carbonio.async.model.MeetingMediaStreamChanged;
 import com.zextras.carbonio.async.model.MeetingParticipantClashed;
-import com.zextras.carbonio.async.model.MeetingParticipantHandRaised;
-import com.zextras.carbonio.async.model.MeetingParticipantHandRaisedList;
 import com.zextras.carbonio.async.model.MeetingParticipantJoined;
 import com.zextras.carbonio.async.model.MeetingParticipantLeft;
 import com.zextras.carbonio.async.model.MeetingParticipantLeftReason;
@@ -36,8 +31,6 @@ import com.zextras.carbonio.chats.core.service.*;
 import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
 import com.zextras.carbonio.chats.model.AudioStreamSettingsDto;
 import com.zextras.carbonio.chats.model.HandStatusDto;
-import com.zextras.carbonio.chats.model.JoinSettingsDto;
-import com.zextras.carbonio.chats.model.MediaStreamSettingsDto;
 import com.zextras.carbonio.chats.model.RoomTypeDto;
 import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
@@ -77,8 +70,7 @@ public class ParticipantServiceImpl implements ParticipantService {
   }
 
   @Override
-  public JoinStatus insertMeetingParticipant(
-      UUID meetingId, JoinSettingsDto joinSettingsDto, UserPrincipal currentUser) {
+  public JoinStatus insertMeetingParticipant(UUID meetingId, UserPrincipal currentUser) {
 
     Meeting meeting = validateMeeting(meetingId);
     Room room = validateMeetingRoom(meeting);
@@ -87,9 +79,8 @@ public class ParticipantServiceImpl implements ParticipantService {
         .filter(participant -> participant.getUserId().equals(currentUser.getId()))
         .findFirst()
         .map(
-            participant ->
-                handleExistingParticipant(meeting, currentUser, room, participant, joinSettingsDto))
-        .orElseGet(() -> handleNewParticipant(meeting, joinSettingsDto, currentUser, room));
+            participant -> handleExistingParticipant(meeting, currentUser, room, participant))
+        .orElseGet(() -> handleNewParticipant(meeting, currentUser, room));
   }
 
   // Validates and retrieves the meeting
@@ -110,41 +101,29 @@ public class ParticipantServiceImpl implements ParticipantService {
 
   // Handles logic when the user is already a participant
   protected JoinStatus handleExistingParticipant(
-      Meeting meeting,
-      UserPrincipal currentUser,
-      Room room,
-      Participant participant,
-      JoinSettingsDto joinSettingsDto) {
+      Meeting meeting, UserPrincipal currentUser, Room room, Participant participant) {
     if (participant.getQueueId().equals(currentUser.getQueueId().toString())) {
       throw new ConflictException("User is already inserted into the meeting");
     } else {
       destroyMeetingParticipantClashed(meeting, participant, currentUser, room);
-      addMeetingParticipant(meeting, joinSettingsDto, currentUser, room);
-      participantRepository.update(
-          participant
-              .audioStreamOn(false)
-              .videoStreamOn(false)
-              .screenStreamOn(false)
-              .queueId(currentUser.getQueueId().toString()));
+      addMeetingParticipant(meeting, currentUser, room);
+      participantRepository.update(participant.queueId(currentUser.getQueueId().toString()));
     }
     return JoinStatus.ACCEPTED;
   }
 
   // Handles logic for new participants based on meeting type
-  private JoinStatus handleNewParticipant(
-      Meeting meeting, JoinSettingsDto joinSettingsDto, UserPrincipal currentUser, Room room) {
+  private JoinStatus handleNewParticipant(Meeting meeting, UserPrincipal currentUser, Room room) {
 
     return switch (meeting.getMeetingType()) {
-      case SCHEDULED ->
-          handleScheduledMeetingParticipant(meeting, joinSettingsDto, currentUser, room);
-      case PERMANENT ->
-          handlePermanentMeetingParticipant(meeting, joinSettingsDto, currentUser, room);
+      case SCHEDULED -> handleScheduledMeetingParticipant(meeting, currentUser, room);
+      case PERMANENT -> handlePermanentMeetingParticipant(meeting, currentUser, room);
     };
   }
 
   // Handles joining for a scheduled meeting
   private JoinStatus handleScheduledMeetingParticipant(
-      Meeting meeting, JoinSettingsDto joinSettingsDto, UserPrincipal currentUser, Room room) {
+      Meeting meeting, UserPrincipal currentUser, Room room) {
 
     boolean isRoomOwner =
         room.getSubscriptions().stream()
@@ -153,14 +132,14 @@ public class ParticipantServiceImpl implements ParticipantService {
       throw new ForbiddenException("User cannot join the meeting");
     }
 
-    return joinMeetingParticipant(meeting, currentUser, room, joinSettingsDto);
+    return joinMeetingParticipant(meeting, currentUser, room);
   }
 
   @NotNull
   protected JoinStatus joinMeetingParticipant(
-      Meeting meeting, UserPrincipal currentUser, Room room, JoinSettingsDto joinSettingsDto) {
+      Meeting meeting, UserPrincipal currentUser, Room room) {
     if (participantRepository.getById(meeting.getId(), currentUser.getId()).isEmpty()) {
-      addMeetingParticipant(meeting, joinSettingsDto, currentUser, room);
+      addMeetingParticipant(meeting, currentUser, room);
       Participant participant =
           Participant.create(meeting, currentUser.getId())
               .queueId(currentUser.getQueueId().toString())
@@ -172,7 +151,7 @@ public class ParticipantServiceImpl implements ParticipantService {
 
   // Handles joining for a permanent meeting
   protected JoinStatus handlePermanentMeetingParticipant(
-      Meeting meeting, JoinSettingsDto joinSettingsDto, UserPrincipal currentUser, Room room) {
+      Meeting meeting, UserPrincipal currentUser, Room room) {
 
     boolean isRoomMember =
         room.getSubscriptions().stream().anyMatch(s -> s.getUserId().equals(currentUser.getId()));
@@ -180,11 +159,10 @@ public class ParticipantServiceImpl implements ParticipantService {
       throw new ForbiddenException("User cannot join the meeting");
     }
 
-    return joinMeetingParticipant(meeting, currentUser, room, joinSettingsDto);
+    return joinMeetingParticipant(meeting, currentUser, room);
   }
 
-  private void addMeetingParticipant(
-      Meeting meeting, JoinSettingsDto joinSettingsDto, UserPrincipal currentUser, Room room) {
+  private void addMeetingParticipant(Meeting meeting, UserPrincipal currentUser, Room room) {
     if (!Boolean.TRUE.equals(meeting.getActive())) {
       throw new VideoServerException(
           "No videoserver meeting found for the meeting " + meeting.getId());
@@ -370,89 +348,20 @@ public class ParticipantServiceImpl implements ParticipantService {
   }
 
   @Override
-  public void updateMediaStream(
-      UUID meetingId, MediaStreamSettingsDto mediaStreamSettingsDto, UserPrincipal currentUser) {
-    Meeting meeting = validateMeeting(meetingId);
-    Participant participant = validateMeetingParticipant(currentUser.getId(), meeting);
-
-    boolean mediaStreamEnabled = mediaStreamSettingsDto.isEnabled();
-
-    switch (mediaStreamSettingsDto.getType()) {
-      case VIDEO:
-        if (participant.hasVideoStreamOn() != mediaStreamEnabled) {
-          participantRepository.update(participant.videoStreamOn(mediaStreamEnabled));
-          sendMediaStreamChanged(meeting, currentUser, MediaType.VIDEO, mediaStreamEnabled);
-        }
-        break;
-      case SCREEN:
-        if (participant.hasScreenStreamOn() != mediaStreamEnabled) {
-          participantRepository.update(participant.screenStreamOn(mediaStreamEnabled));
-          sendMediaStreamChanged(meeting, currentUser, MediaType.SCREEN, mediaStreamEnabled);
-        }
-        break;
-      default:
-        break;
-    }
-  }
-
-  private void sendMediaStreamChanged(
-      Meeting meeting, UserPrincipal currentUser, MediaType mediaType, boolean active) {
-    eventDispatcher.sendToUserExchange(
-        meeting.getParticipants().stream().map(Participant::getUserId).distinct().toList(),
-        MeetingMediaStreamChanged.create()
-            .meetingId(UUID.fromString(meeting.getId()))
-            .userId(currentUser.getUUID())
-            .mediaType(mediaType)
-            .active(active)
-            .type(EventType.MEETING_MEDIA_STREAM_CHANGED)
-            .sentDate(OffsetDateTime.now()));
-  }
-
-  @Override
   public void updateAudioStream(
       UUID meetingId, AudioStreamSettingsDto audioStreamSettingsDto, UserPrincipal currentUser) {
+    String userToModerate = audioStreamSettingsDto.getUserToModerate();
+    if (!Boolean.FALSE.equals(audioStreamSettingsDto.isEnabled())
+        || userToModerate == null
+        || userToModerate.equals(currentUser.getId())) {
+      throw new BadRequestException(
+          "Only a moderator muting another participant can change the audio of a meeting");
+    }
     Meeting meeting = validateMeeting(meetingId);
-    Participant participant =
-        validateAndGetParticipant(meeting, audioStreamSettingsDto.getUserToModerate(), currentUser);
-    validateModeratorAction(
-        participant.getUserId(), meeting, currentUser, audioStreamSettingsDto.isEnabled());
-
-    boolean enabled = audioStreamSettingsDto.isEnabled();
-
-    // the flag is what the client declared, so a moderator mute is enforced even when it is off
-    if (!participant.getUserId().equals(currentUser.getId())) {
-      videoServerService.muteAudioStream(participant.getUserId(), meetingId.toString());
-    }
-    if (participant.hasAudioStreamOn() != enabled) {
-      participantRepository.update(participant.audioStreamOn(enabled));
-      Optional.ofNullable(audioStreamSettingsDto.getUserToModerate())
-          .ifPresentOrElse(
-              targetUserId ->
-                  eventDispatcher.sendToUserExchange(
-                      meeting.getParticipants().stream()
-                          .map(Participant::getUserId)
-                          .distinct()
-                          .toList(),
-                      MeetingAudioStreamChanged.create()
-                          .meetingId(meetingId)
-                          .userId(UUID.fromString(targetUserId))
-                          .moderatorId(currentUser.getUUID())
-                          .active(enabled)
-                          .type(EventType.MEETING_AUDIO_STREAM_CHANGED)
-                          .sentDate(OffsetDateTime.now())),
-              () ->
-                  eventDispatcher.sendToUserExchange(
-                      meeting.getParticipants().stream()
-                          .map(Participant::getUserId)
-                          .distinct()
-                          .toList(),
-                      MeetingAudioStreamChanged.create()
-                          .meetingId(meetingId)
-                          .userId(currentUser.getUUID())
-                          .active(enabled)
-                          .type(EventType.MEETING_AUDIO_STREAM_CHANGED)
-                          .sentDate(OffsetDateTime.now())));
-    }
+    Participant participant = validateMeetingParticipant(userToModerate, meeting);
+    validateModeratorAction(participant.getUserId(), meeting, currentUser, false);
+    videoServerService.muteAudioStream(
+        participant.getUserId(), meetingId.toString(), currentUser.getId());
   }
 
   private Participant validateAndGetParticipant(
@@ -506,65 +415,8 @@ public class ParticipantServiceImpl implements ParticipantService {
     validateModeratorAction(
         participant.getUserId(), meeting, currentUser, handStatusDto.isRaised());
 
-    boolean handCurrentlyRaised = participant.getHandRaisedAt() != null;
-    boolean handShouldBeRaised = handStatusDto.isRaised();
-
-    if (handCurrentlyRaised != handShouldBeRaised) {
-      OffsetDateTime dateTime = handShouldBeRaised ? OffsetDateTime.now(clock) : null;
-      participantRepository.update(participant.handRaisedAt(dateTime));
-      List<Participant> participantsWithHandRaised =
-          participantRepository.getHandRaisedByMeetingId(meetingId.toString());
-      if (handShouldBeRaised) {
-        eventDispatcher.sendToUserExchange(
-            meeting.getParticipants().stream().map(Participant::getUserId).distinct().toList(),
-            MeetingParticipantHandRaised.create()
-                .meetingId(meetingId)
-                .userId(currentUser.getUUID())
-                .raised(handStatusDto.isRaised())
-                .handRaisedAt(dateTime)
-                .type(EventType.MEETING_PARTICIPANT_HAND_RAISED)
-                .sentDate(OffsetDateTime.now()));
-      } else {
-        Optional.ofNullable(handStatusDto.getUserToModerate())
-            .ifPresentOrElse(
-                targetUserId ->
-                    eventDispatcher.sendToUserExchange(
-                        meeting.getParticipants().stream()
-                            .map(Participant::getUserId)
-                            .distinct()
-                            .toList(),
-                        MeetingParticipantHandRaised.create()
-                            .meetingId(meetingId)
-                            .userId(UUID.fromString(targetUserId))
-                            .moderatorId(currentUser.getUUID())
-                            .raised(handStatusDto.isRaised())
-                            .type(EventType.MEETING_PARTICIPANT_HAND_RAISED)
-                            .sentDate(OffsetDateTime.now())),
-                () ->
-                    eventDispatcher.sendToUserExchange(
-                        meeting.getParticipants().stream()
-                            .map(Participant::getUserId)
-                            .distinct()
-                            .toList(),
-                        MeetingParticipantHandRaised.create()
-                            .meetingId(meetingId)
-                            .userId(currentUser.getUUID())
-                            .raised(handStatusDto.isRaised())
-                            .type(EventType.MEETING_PARTICIPANT_HAND_RAISED)
-                            .sentDate(OffsetDateTime.now())));
-      }
-      eventDispatcher.sendToUserExchange(
-          meeting.getParticipants().stream().map(Participant::getUserId).distinct().toList(),
-          MeetingParticipantHandRaisedList.create()
-              .meetingId(meetingId)
-              .participants(
-                  participantsWithHandRaised.stream()
-                      .map(Participant::getUserId)
-                      .map(UUID::fromString)
-                      .toList())
-              .type(EventType.MEETING_PARTICIPANT_HAND_RAISED_LIST)
-              .sentDate(OffsetDateTime.now()));
-    }
+    videoServerService.setHandRaised(
+        participant.getUserId(), meetingId.toString(), Boolean.TRUE.equals(handStatusDto.isRaised()));
   }
 
   @Override

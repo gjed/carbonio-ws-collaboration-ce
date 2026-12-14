@@ -20,11 +20,9 @@ import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
 import com.zextras.carbonio.chats.model.AudioStreamSettingsDto;
 import com.zextras.carbonio.chats.model.HandStatusDto;
 import com.zextras.carbonio.chats.model.JoinMeetingResultDto;
-import com.zextras.carbonio.chats.model.JoinSettingsDto;
 import com.zextras.carbonio.chats.model.JoinStatusDto;
 import com.zextras.carbonio.chats.model.KickParticipantDto;
 import com.zextras.carbonio.chats.model.MediaConnectionDto;
-import com.zextras.carbonio.chats.model.MediaStreamSettingsDto;
 import com.zextras.carbonio.chats.model.NewMeetingDataDto;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
@@ -140,22 +138,19 @@ public class MeetingsApiServiceImpl implements MeetingsApiService {
    * Allows the authenticated user to join a meeting.
    *
    * @param meetingId       meeting identifier {@link UUID}
-   * @param joinSettingsDto user requested access settings for meeting
-   *                        {@link com.zextras.carbonio.chats.model.JoinSettingsDto}
    * @param securityContext security context created by the authentication filter
    *                        {@link SecurityContext}
    * @return a response {@link Response) with status 204
    */
   @Override
-  public Response joinMeeting(
-      UUID meetingId, JoinSettingsDto joinSettingsDto, SecurityContext securityContext) {
+  public Response joinMeeting(UUID meetingId, SecurityContext securityContext) {
     UserPrincipal currentUser = getCurrentUser(securityContext);
     if (!currentUser.hasEnabled(CarbonioAttribute.WSC_VIDEO_CALL_ENABLED)) {
       throw new ForbiddenException("Video call is not enabled for user");
     }
     videoServerMonitor.checkAvailability();
     cacheVideoServerSession.remove(currentUser.getUUID(), meetingId.toString());
-    participantService.insertMeetingParticipant(meetingId, joinSettingsDto, currentUser);
+    participantService.insertMeetingParticipant(meetingId, currentUser);
     return Response.status(Status.OK)
         .entity(new JoinMeetingResultDto().status(JoinStatusDto.ACCEPTED))
         .build();
@@ -240,30 +235,6 @@ public class MeetingsApiServiceImpl implements MeetingsApiService {
     return Response.status(Status.OK)
         .entity(meetingService.stopMeeting(currentUser, meetingId))
         .build();
-  }
-
-  /**
-   * Updates the media stream status in the meeting for the current session and
-   * starts WebRTC negotiation with
-   * VideoServer for the PeerConnection setup related to screen stream when it has
-   * to be enabled.
-   *
-   * @param meetingId              meeting identifier {@link UUID} *
-   * @param mediaStreamSettingsDto user settings request to update the media
-   *                               stream status
-   * @param securityContext        security context created by the authentication
-   *                               filter {@link SecurityContext}
-   * @return a response {@link Response) with status 204
-   */
-  @Override
-  public Response updateMediaStream(
-      UUID meetingId,
-      MediaStreamSettingsDto mediaStreamSettingsDto,
-      SecurityContext securityContext) {
-    UserPrincipal currentUser = getCurrentUser(securityContext);
-    videoServerMonitor.checkAvailability();
-    participantService.updateMediaStream(meetingId, mediaStreamSettingsDto, currentUser);
-    return Response.status(Status.NO_CONTENT).build();
   }
 
   /**

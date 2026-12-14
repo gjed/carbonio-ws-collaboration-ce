@@ -30,21 +30,6 @@ public class ParticipantBuilder {
     return this;
   }
 
-  public ParticipantBuilder audioStreamOn(Boolean audioStreamOn) {
-    this.participant.audioStreamOn(audioStreamOn);
-    return this;
-  }
-
-  public ParticipantBuilder videoStreamOn(Boolean videoStreamOn) {
-    this.participant.videoStreamOn(videoStreamOn);
-    return this;
-  }
-
-  public ParticipantBuilder screenStreamOn(Boolean screenStreamOn) {
-    this.participant.screenStreamOn(screenStreamOn);
-    return this;
-  }
-
   public ParticipantBuilder createdAt(OffsetDateTime createdAt) {
     try {
       Field createdAtField = Participant.class.getDeclaredField("createdAt");
@@ -64,17 +49,6 @@ public class ParticipantBuilder {
       Field createdAtField = Participant.class.getDeclaredField("updatedAt");
       createdAtField.setAccessible(true);
       createdAtField.set(participant, updatedAt);
-    } catch (NoSuchFieldException | IllegalAccessException e) {
-      throw new RuntimeException(e);
-    }
-    return this;
-  }
-
-  public ParticipantBuilder handRaisedAt(OffsetDateTime handRaisedAt) {
-    try {
-      Field createdAtField = Participant.class.getDeclaredField("handRaisedAt");
-      createdAtField.setAccessible(true);
-      createdAtField.set(participant, handRaisedAt);
     } catch (NoSuchFieldException | IllegalAccessException e) {
       throw new RuntimeException(e);
     }

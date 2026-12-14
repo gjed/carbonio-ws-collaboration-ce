@@ -144,14 +144,10 @@ class MeetingServiceImplTest {
             List.of(
                 ParticipantBuilder.create(meeting1, user1Id.toString())
                     .queueId(session1User1Id)
-                    .audioStreamOn(true)
-                    .videoStreamOn(true)
                     .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
                     .build(),
                 ParticipantBuilder.create(meeting1, user2Id.toString())
                     .queueId(session1User2Id)
-                    .audioStreamOn(false)
-                    .videoStreamOn(true)
                     .createdAt(OffsetDateTime.parse("2022-01-01T13:30:00Z"))
                     .build(),
                 ParticipantBuilder.create(meeting1, user3Id.toString())
@@ -170,8 +166,6 @@ class MeetingServiceImplTest {
             List.of(
                 ParticipantBuilder.create(meeting1, user1Id.toString())
                     .queueId(session1User1Id)
-                    .audioStreamOn(true)
-                    .videoStreamOn(true)
                     .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
                     .build(),
                 ParticipantBuilder.create(meeting1, user3Id.toString())
@@ -698,8 +692,6 @@ class MeetingServiceImplTest {
       assertTrue(participant1.isPresent());
       assertEquals(user1Id, participant1.get().getUserId());
       assertEquals(session1User1Id.toString(), participant1.get().getQueueId());
-      assertTrue(participant1.get().isVideoStreamEnabled());
-      assertTrue(participant1.get().isAudioStreamEnabled());
 
       MeetingDto meeting2Dto = meetings.get(1);
       assertEquals(meeting2Id, meeting2Dto.getId());
@@ -723,8 +715,6 @@ class MeetingServiceImplTest {
       assertTrue(participant1.isPresent());
       assertEquals(user1Id, participant1.get().getUserId());
       assertEquals(session1User1Id.toString(), participant1.get().getQueueId());
-      assertTrue(participant1.get().isVideoStreamEnabled());
-      assertTrue(participant1.get().isAudioStreamEnabled());
 
       verify(roomService, times(1)).getRoomsIds(currentUser);
       verify(meetingRepository, times(1))
@@ -808,8 +798,6 @@ class MeetingServiceImplTest {
       assertTrue(participant1.isPresent());
       assertEquals(user1Id, participant1.get().getUserId());
       assertEquals(session1User1Id.toString(), participant1.get().getQueueId());
-      assertTrue(participant1.get().isVideoStreamEnabled());
-      assertTrue(participant1.get().isAudioStreamEnabled());
 
       verify(meetingRepository, times(1)).getById(meeting1Id.toString());
       verify(membersService, times(1)).getSubscription(user1Id, room1Id);
@@ -902,8 +890,6 @@ class MeetingServiceImplTest {
       assertTrue(participant1.isPresent());
       assertEquals(user1Id.toString(), participant1.get().getUserId());
       assertEquals(session1User1Id.toString(), participant1.get().getQueueId());
-      assertTrue(participant1.get().hasVideoStreamOn());
-      assertTrue(participant1.get().hasAudioStreamOn());
 
       verify(meetingRepository, times(1)).getById(meeting1Id.toString());
       verifyNoMoreInteractions(meetingRepository);
@@ -967,8 +953,6 @@ class MeetingServiceImplTest {
       assertTrue(participant1.isPresent());
       assertEquals(user1Id, participant1.get().getUserId());
       assertEquals(session1User1Id.toString(), participant1.get().getQueueId());
-      assertTrue(participant1.get().isVideoStreamEnabled());
-      assertTrue(participant1.get().isAudioStreamEnabled());
 
       verify(roomService, times(1))
           .getRoomAndValidateUser(room1Id, UserPrincipal.create(user1Id), false);

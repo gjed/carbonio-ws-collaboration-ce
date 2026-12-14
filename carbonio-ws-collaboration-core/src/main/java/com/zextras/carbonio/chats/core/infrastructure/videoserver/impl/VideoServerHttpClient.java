@@ -21,6 +21,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -121,6 +122,33 @@ public class VideoServerHttpClient implements VideoServerClient {
                     String.format(
                         "Track %s of %s not found in videoserver room %s",
                         trackSid, identity, room)));
+  }
+
+  @Override
+  public void updateParticipantAttributes(
+      String room, String identity, Map<String, String> attributes) {
+    call(
+            "UpdateParticipant",
+            Map.of("room", room, "identity", identity, "attributes", attributes),
+            apiKey -> accessTokens.roomAdminToken(apiKey, room))
+        .orElseThrow(
+            () ->
+                new VideoServerException(
+                    String.format("%s is not connected to videoserver room %s", identity, room)));
+  }
+
+  @Override
+  public void sendData(
+      String room, List<String> destinationIdentities, String topic, byte[] data) {
+    Map<String, Object> request = new LinkedHashMap<>();
+    request.put("room", room);
+    request.put("data", Base64.getEncoder().encodeToString(data));
+    request.put("kind", "RELIABLE");
+    request.put("destination_identities", destinationIdentities);
+    request.put("topic", topic);
+    call("SendData", request, apiKey -> accessTokens.roomAdminToken(apiKey, room))
+        .orElseThrow(
+            () -> new VideoServerException("Videoserver room " + room + " not found for SendData"));
   }
 
   @Override
@@ -233,7 +261,13 @@ public class VideoServerHttpClient implements VideoServerClient {
                         track.path("sid").asText(),
                         track.path("source").asText(),
                         track.path("muted").asBoolean(false))));
-    return new VideoServerParticipant(participant.path("identity").asText(), List.copyOf(tracks));
+    Map<String, String> attributes = new LinkedHashMap<>();
+    participant
+        .path("attributes")
+        .properties()
+        .forEach(attribute -> attributes.put(attribute.getKey(), attribute.getValue().asText()));
+    return new VideoServerParticipant(
+        participant.path("identity").asText(), List.copyOf(tracks), Map.copyOf(attributes));
   }
 
   private record TwirpError(@Nullable String code, String message) {}

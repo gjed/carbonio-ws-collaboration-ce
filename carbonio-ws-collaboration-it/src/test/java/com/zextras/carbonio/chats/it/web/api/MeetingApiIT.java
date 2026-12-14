@@ -7,7 +7,6 @@ package com.zextras.carbonio.chats.it.web.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -32,10 +31,7 @@ import com.zextras.carbonio.chats.it.utils.MockedAccount;
 import com.zextras.carbonio.chats.it.utils.MockedAccount.MockedAccountType;
 import com.zextras.carbonio.chats.model.AudioStreamSettingsDto;
 import com.zextras.carbonio.chats.model.HandStatusDto;
-import com.zextras.carbonio.chats.model.JoinSettingsDto;
 import com.zextras.carbonio.chats.model.KickParticipantDto;
-import com.zextras.carbonio.chats.model.MediaStreamSettingsDto;
-import com.zextras.carbonio.chats.model.MediaStreamSettingsDto.TypeEnum;
 import com.zextras.carbonio.chats.model.MeetingDto;
 import com.zextras.carbonio.chats.model.MeetingTypeDto;
 import com.zextras.carbonio.chats.model.NewMeetingDataDto;
@@ -44,7 +40,6 @@ import com.zextras.carbonio.chats.model.RoomTypeDto;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -226,15 +221,9 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
       integrationTestUtils.updateRoom(room.meetingId(meeting1Id.toString()));
       MockHttpResponse response =
           dispatcher.post(
@@ -286,15 +275,9 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
 
       MockHttpResponse response = dispatcher.post(url(meeting1Id), user1Token);
 
@@ -327,15 +310,9 @@ class MeetingApiIT {
               room1Id,
               MeetingType.PERMANENT,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)),
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)),
               true);
 
       MockHttpResponse response = dispatcher.post(url(meeting1Id), user1Token);
@@ -375,15 +352,9 @@ class MeetingApiIT {
               room1Id,
               MeetingType.PERMANENT,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)),
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)),
               true);
       Instant stoppedAt = clock.instant();
       MockHttpResponse response = dispatcher.post(url(meeting1Id), user1Token);
@@ -472,8 +443,7 @@ class MeetingApiIT {
           dispatcher
               .post(
                   String.format("/meetings/%s/join", meeting1Id),
-                  objectMapper.writeValueAsString(
-                      JoinSettingsDto.create().audioStreamEnabled(false).videoStreamEnabled(false)),
+                  (String) null,
                   Map.of("queue-id", user2Queue),
                   user2Token)
               .getStatus());
@@ -611,25 +581,15 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
       UUID meeting2Id =
           meetingTestUtils.generateAndSaveMeeting(
               room2Id,
               List.of(
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(false),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true)));
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
 
       MockHttpResponse response = dispatcher.get(URL, user1Token);
       assertEquals(200, response.getStatus());
@@ -667,8 +627,6 @@ class MeetingApiIT {
               .findAny();
       assertTrue(participant.isPresent());
       assertEquals(user1Id, participant.get().getUserId());
-      assertTrue(participant.get().isVideoStreamEnabled());
-      assertTrue(participant.get().isAudioStreamEnabled());
 
       MeetingDto meeting2Dto =
           meetings.stream().filter(m -> m.getId().equals(meeting2Id)).findAny().orElseThrow();
@@ -694,8 +652,6 @@ class MeetingApiIT {
               .findAny();
       assertTrue(participant.isPresent());
       assertEquals(user2Id, participant.get().getUserId());
-      assertFalse(participant.get().isVideoStreamEnabled());
-      assertTrue(participant.get().isAudioStreamEnabled());
     }
 
     @Test
@@ -806,15 +762,9 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
 
       MockHttpResponse response = dispatcher.get(url(meetingId), user1Token);
 
@@ -850,8 +800,6 @@ class MeetingApiIT {
               .findAny();
       assertTrue(participant1.isPresent());
       assertEquals(user1Id, participant1.get().getUserId());
-      assertTrue(participant1.get().isVideoStreamEnabled());
-      assertTrue(participant1.get().isAudioStreamEnabled());
     }
 
     @Test
@@ -872,12 +820,8 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
 
       MockHttpResponse response = dispatcher.get(url(meetingId), user1Token);
 
@@ -933,15 +877,9 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
 
       MockHttpResponse response = dispatcher.delete(url(meetingId), user1Token);
 
@@ -971,12 +909,8 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
 
       MockHttpResponse response = dispatcher.delete(url(meetingId), user1Token);
 
@@ -1037,19 +971,14 @@ class MeetingApiIT {
               room1Id,
               MeetingType.PERMANENT,
               List.of(
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)),
               true);
 
       MockHttpResponse response =
           dispatcher.post(
               url(meetingId),
-              objectMapper.writeValueAsString(
-                  JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false)),
+              (String) null,
               Map.of("queue-id", user1Queue),
               user1Token);
       assertEquals(200, response.getStatus());
@@ -1069,8 +998,6 @@ class MeetingApiIT {
                           && user1Queue.equals(participant.getQueueId()))
               .findAny()
               .orElseThrow();
-      assertFalse(newParticipant.hasAudioStreamOn());
-      assertFalse(newParticipant.hasVideoStreamOn());
     }
 
     @Test
@@ -1093,22 +1020,15 @@ class MeetingApiIT {
               room1Id,
               MeetingType.PERMANENT,
               List.of(
-                  ParticipantBuilder.create(user1Id, user2Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(false),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)),
+                  ParticipantBuilder.create(user1Id, user2Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)),
               true);
 
       MockHttpResponse response =
           dispatcher.post(
               url(meetingId),
-              objectMapper.writeValueAsString(
-                  JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false)),
+              (String) null,
               Map.of("queue-id", user1Queue),
               user1Token);
       assertEquals(200, response.getStatus());
@@ -1128,8 +1048,6 @@ class MeetingApiIT {
                           && user1Queue.equals(participant.getQueueId()))
               .findAny()
               .orElseThrow();
-      assertFalse(newParticipant.hasAudioStreamOn());
-      assertFalse(newParticipant.hasVideoStreamOn());
       deferredVideoServerCalls.awaitIdle();
       verifyNoRemoveParticipant(meetingId, user1Id);
     }
@@ -1158,8 +1076,7 @@ class MeetingApiIT {
       MockHttpResponse response =
           dispatcher.post(
               url(meetingId),
-              objectMapper.writeValueAsString(
-                  JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false)),
+              (String) null,
               Map.of("queue-id", user1Queue),
               user1Token);
 
@@ -1185,18 +1102,13 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
 
       MockHttpResponse response =
           dispatcher.post(
               url(meetingId),
-              objectMapper.writeValueAsString(
-                  JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false)),
+              (String) null,
               Map.of("queue-id", user1Queue),
               user1Token);
       assertEquals(403, response.getStatus());
@@ -1211,8 +1123,7 @@ class MeetingApiIT {
       MockHttpResponse response =
           dispatcher.post(
               url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false)),
+              (String) null,
               Map.of("queue-id", user1Queue),
               user1Token);
 
@@ -1228,8 +1139,7 @@ class MeetingApiIT {
       MockHttpResponse response =
           dispatcher.post(
               url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false)),
+              (String) null,
               Map.of("queue-id", user1Queue),
               null);
 
@@ -1265,8 +1175,7 @@ class MeetingApiIT {
       MockHttpResponse response =
           dispatcher.post(
               url(meetingId),
-              objectMapper.writeValueAsString(
-                  JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false)),
+              (String) null,
               Map.of("queue-id", user1Queue),
               user1Token);
       assertEquals(200, response.getStatus());
@@ -1286,8 +1195,6 @@ class MeetingApiIT {
                           && user1Queue.equals(participant.getQueueId()))
               .findAny()
               .orElseThrow();
-      assertFalse(newParticipant.hasAudioStreamOn());
-      assertFalse(newParticipant.hasVideoStreamOn());
     }
   }
 
@@ -1316,15 +1223,9 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
 
       MockHttpResponse response =
           dispatcher.post(
@@ -1399,9 +1300,7 @@ class MeetingApiIT {
               room1Id,
               MeetingType.PERMANENT,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true)),
+                  ParticipantBuilder.create(user1Id, user1Queue)),
               true);
       integrationTestUtils.updateRoom(room.meetingId(meetingId.toString()));
 
@@ -1434,15 +1333,9 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
 
       MockHttpResponse response =
           dispatcher.post(
@@ -1483,15 +1376,9 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
 
       MockHttpResponse response =
           dispatcher.post(
@@ -1534,12 +1421,8 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               List.of(
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user3Id, user3Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+                  ParticipantBuilder.create(user2Id, user2Queue),
+                  ParticipantBuilder.create(user3Id, user3Queue)));
 
       MockHttpResponse response =
           dispatcher.post(
@@ -1557,8 +1440,7 @@ class MeetingApiIT {
       MockHttpResponse response =
           dispatcher.post(
               url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false)),
+              (String) null,
               Map.of("queue-id", user1Queue),
               user1Token);
 
@@ -1574,8 +1456,7 @@ class MeetingApiIT {
       MockHttpResponse response =
           dispatcher.post(
               url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  JoinSettingsDto.create().audioStreamEnabled(true).videoStreamEnabled(false)),
+              (String) null,
               Map.of("queue-id", user1Queue),
               null);
 
@@ -1610,15 +1491,9 @@ class MeetingApiIT {
       return meetingTestUtils.generateAndSaveMeeting(
           room1Id,
           List.of(
-              ParticipantBuilder.create(user1Id, user1Queue)
-                  .audioStreamOn(true)
-                  .videoStreamOn(true),
-              ParticipantBuilder.create(user2Id, user2Queue)
-                  .audioStreamOn(false)
-                  .videoStreamOn(true),
-              ParticipantBuilder.create(user3Id, user3Queue)
-                  .audioStreamOn(false)
-                  .videoStreamOn(false)));
+              ParticipantBuilder.create(user1Id, user1Queue),
+              ParticipantBuilder.create(user2Id, user2Queue),
+              ParticipantBuilder.create(user3Id, user3Queue)));
     }
 
     private boolean isUser2Participant(UUID meetingId) {
@@ -1676,8 +1551,7 @@ class MeetingApiIT {
           dispatcher
               .post(
                   String.format("/meetings/%s/join", meetingId),
-                  objectMapper.writeValueAsString(
-                      JoinSettingsDto.create().audioStreamEnabled(false).videoStreamEnabled(false)),
+                  (String) null,
                   Map.of("queue-id", user2Queue),
                   user2Token)
               .getStatus());
@@ -1846,369 +1720,14 @@ class MeetingApiIT {
   }
 
   @Nested
-  @DisplayName("Enable video stream tests")
-  class EnableVideoStreamTests {
-
-    private String url(UUID meetingId) {
-      return String.format("/meetings/%s/media", meetingId);
-    }
-
-    @Test
-    @DisplayName(
-        "Video stream correctly enabled for the current session and it returns a status code 204")
-    void enableVideoStream_testOkEnableWithSessionEqualToCurrent() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(false)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertTrue(participant.hasVideoStreamOn());
-    }
-
-    @Test
-    @DisplayName(
-        "If video stream is already enabled for the current session, correctly it ignores and"
-            + " returns a status code 204")
-    void enableVideoStream_testOkVideoStreamAlreadyEnabledWithSessionEqualToCurrent()
-        throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertTrue(participant.hasVideoStreamOn());
-    }
-
-    @Test
-    @DisplayName(
-        "If the requested session isn't in the meeting participants, it returns a status code 404")
-    void enableVideoStream_testErrorSessionNotFoundInMeetingParticipants() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(
-              RoomMemberField.create().id(user1Id).owner(true),
-              RoomMemberField.create().id(user2Id)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(404, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-    }
-
-    @Test
-    @DisplayName("If the requested meeting doesn't exist, it returns a status code 404")
-    void enableVideoStream_testErrorMeetingNotExists() throws Exception {
-      MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-      assertEquals(404, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-    }
-
-    @Test
-    @DisplayName("If sdp is not present then it enables the stream and returns a status code 204")
-    void enableVideoStream_testOkSdpNotPresent() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(false)
-                      .screenStreamOn(false)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertTrue(participant.hasVideoStreamOn());
-    }
-
-    @Test
-    @DisplayName("If the user isn’t authenticated then it returns a status code 401")
-    void enableVideoStream_testErrorUnauthenticatedUser() throws Exception {
-      MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(true)),
-              Map.of(),
-              null);
-
-      assertEquals(401, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-    }
-  }
-
-  @Nested
-  @DisplayName("Disable video stream tests")
-  class DisableVideoStreamTests {
-
-    private String url(UUID meetingId) {
-      return String.format("/meetings/%s/media", meetingId);
-    }
-
-    @Test
-    @DisplayName(
-        "It disables the video stream for the current session and returns a status code 204")
-    void disableVideoStream_testOkDisableWithSessionEqualToCurrent() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(false)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertFalse(participant.hasVideoStreamOn());
-    }
-
-    @Test
-    @DisplayName(
-        "If video stream is already disabled for the current session, correctly it ignores and"
-            + " returns a status code 204")
-    void disableVideoStream_testOkVideoStreamAlreadyDisabledWithSessionEqualToCurrent()
-        throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(false)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(false)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertFalse(participant.hasVideoStreamOn());
-    }
-
-    @Test
-    @DisplayName("If the requested meeting doesn't exist, it returns a status code 404")
-    void disableVideoStream_testErrorMeetingNotExists() throws Exception {
-      MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(false)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(404, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-    }
-
-    @Test
-    @DisplayName("If the user isn’t authenticated, it returns a status code 401")
-    void disableVideoStream_testErrorUnauthenticatedUser() throws Exception {
-      MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.VIDEO).enabled(false)),
-              Map.of(),
-              null);
-
-      assertEquals(401, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-    }
-  }
-
-  @Nested
-  @DisplayName("Enable audio stream tests")
-  class EnableAudioStreamTests {
+  @DisplayName("Moderator mute tests")
+  class ModeratorMuteTests {
 
     private String url(UUID meetingId) {
       return String.format("/meetings/%s/audio", meetingId);
     }
 
-    @Test
-    @DisplayName(
-        "Audio stream correctly enabled for the current user and it returns a status code 204")
-    void enableAudioStream_testOkEnableWithSessionEqualToCurrent() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(true)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(AudioStreamSettingsDto.create().enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertTrue(participant.hasAudioStreamOn());
-    }
-
-    @Test
-    @DisplayName(
-        "If audio stream is already enabled for the current session, correctly it ignores and"
-            + " returns a status code 204")
-    void enableAudioStream_testOkAudioStreamAlreadyEnabledWithSessionEqualToCurrent()
-        throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(AudioStreamSettingsDto.create().enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertTrue(participant.hasAudioStreamOn());
-    }
-
-    @Test
-    @DisplayName(
-        "If the requested session isn't in the meeting participants, it returns a status code 404")
-    void enableAudioStream_testErrorSessionNotFoundInMeetingParticipants() throws Exception {
+    private UUID meetingOfUser1AndUser2() {
       integrationTestUtils.generateAndSaveRoom(
           Room.create()
               .id(room1Id.toString())
@@ -2218,501 +1737,339 @@ class MeetingApiIT {
           List.of(
               RoomMemberField.create().id(user1Id).owner(true),
               RoomMemberField.create().id(user2Id)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(AudioStreamSettingsDto.create().enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(404, response.getStatus());
-      assertEquals(0, response.getOutput().length);
+      return meetingTestUtils.generateAndSaveMeeting(
+          room1Id,
+          List.of(
+              ParticipantBuilder.create(user1Id, user1Queue),
+              ParticipantBuilder.create(user2Id, user2Queue)));
     }
 
-    @Test
-    @DisplayName("If the requested meeting doesn't exist, it returns a status code 404")
-    void enableAudioStream_testErrorMeetingNotExists() throws Exception {
-      MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(AudioStreamSettingsDto.create().enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-      assertEquals(404, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-    }
-
-    @Test
-    @DisplayName("If the user isn’t authenticated then it returns a status code 401")
-    void enableAudioStream_testErrorUnauthenticatedUser() throws Exception {
-      MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(AudioStreamSettingsDto.create().enabled(true)),
-              Map.of(),
-              null);
-
-      assertEquals(401, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-    }
-  }
-
-  @Nested
-  @DisplayName("Disable audio stream tests")
-  class DisableAudioStreamTests {
-
-    private String url(UUID meetingId) {
-      return String.format("/meetings/%s/audio", meetingId);
-    }
-
-    @Test
-    @DisplayName("It disables the audio stream for the current user and returns a status code 204")
-    void disableAudioStream_testOkDisableWithSessionEqualToCurrent() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(AudioStreamSettingsDto.create().enabled(false)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertFalse(participant.hasAudioStreamOn());
-      verifyNoRoomService(VideoServerMockServer.GET_PARTICIPANT);
-      verifyNoRoomService(VideoServerMockServer.MUTE_PUBLISHED_TRACK);
+    private MockHttpResponse mute(UUID meetingId, AudioStreamSettingsDto settings, String token)
+        throws Exception {
+      return dispatcher.put(
+          url(meetingId), objectMapper.writeValueAsString(settings), Map.of(), token);
     }
 
     @Test
     @DisplayName(
-        "If audio stream is already disabled for the current user, correctly it ignores and returns"
-            + " a status code 204")
-    void disableAudioStream_testOkAudioStreamAlreadyDisabledWithSessionEqualToCurrent()
-        throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(AudioStreamSettingsDto.create().enabled(false)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertFalse(participant.hasAudioStreamOn());
-    }
-
-    @Test
-    @DisplayName("It disables the audio stream for another user and returns a status code 204")
-    void disableAudioStream_testOkDisableWithAnotherSession() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(
-              RoomMemberField.create().id(user1Id).owner(true),
-              RoomMemberField.create().id(user2Id)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(false)));
+        "A moderator mutes another participant's microphone, then the videoserver tells that"
+            + " participant alone who did it")
+    void moderatorMute_testOk() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
       videoServerMockServer.mockParticipantMicrophone(user2Id.toString(), "TR_mic", false);
 
       MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  AudioStreamSettingsDto.create()
-                      .enabled(false)
-                      .userToModerate(user2Id.toString())),
-              Map.of("queue-id", user1Queue),
+          mute(
+              meetingId,
+              AudioStreamSettingsDto.create().enabled(false).userToModerate(user2Id.toString()),
               user1Token);
+
       assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user2Id.toString()).orElseThrow();
-      assertFalse(participant.hasAudioStreamOn());
-      verifyRoomService(
-          VideoServerMockServer.GET_PARTICIPANT,
-          String.format("{\"room\":\"%s\",\"identity\":\"%s\"}", meetingId, user2Id),
-          VerificationTimes.once());
       verifyRoomService(
           VideoServerMockServer.MUTE_PUBLISHED_TRACK,
           String.format(
               "{\"room\":\"%s\",\"identity\":\"%s\",\"track_sid\":\"TR_mic\",\"muted\":true}",
               meetingId, user2Id),
           VerificationTimes.once());
+      HttpRequest[] sent =
+          videoServerMockServer.retrieveRoomServiceRequests(VideoServerMockServer.SEND_DATA);
+      assertEquals(1, sent.length);
+      JsonNode packet = objectMapper.readTree(sent[0].getBodyAsString());
+      assertEquals(meetingId.toString(), packet.get("room").asText());
+      assertEquals("RELIABLE", packet.get("kind").asText());
+      assertEquals("carbonio.moderation", packet.get("topic").asText());
+      assertEquals(
+          List.of(user2Id.toString()),
+          objectMapper.convertValue(packet.get("destination_identities"), List.class));
+      assertEquals(
+          objectMapper.readTree(
+              String.format("{\"type\":\"microphoneMuted\",\"moderatorId\":\"%s\"}", user1Id)),
+          objectMapper.readTree(Base64.getDecoder().decode(packet.get("data").asText())));
     }
 
     @Test
-    @DisplayName(
-        "If the moderated user has no unmuted microphone track, it updates the flag without muting"
-            + " any track")
-    void disableAudioStream_testOkModeratedUserMicrophoneAlreadyMuted() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(
-              RoomMemberField.create().id(user1Id).owner(true),
-              RoomMemberField.create().id(user2Id)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(false)));
+    @DisplayName("A participant whose microphone is already muted gets no mute and no notice")
+    void moderatorMute_testOkMicrophoneAlreadyMuted() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
       videoServerMockServer.mockParticipantMicrophone(user2Id.toString(), "TR_mic", true);
 
       MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  AudioStreamSettingsDto.create()
-                      .enabled(false)
-                      .userToModerate(user2Id.toString())),
-              Map.of("queue-id", user1Queue),
+          mute(
+              meetingId,
+              AudioStreamSettingsDto.create().enabled(false).userToModerate(user2Id.toString()),
               user1Token);
 
       assertEquals(204, response.getStatus());
-      assertFalse(
-          meetingTestUtils
-              .getParticipant(meetingId, user2Id.toString())
-              .orElseThrow()
-              .hasAudioStreamOn());
-      verifyRoomService(
-          VideoServerMockServer.GET_PARTICIPANT,
-          String.format("{\"room\":\"%s\",\"identity\":\"%s\"}", meetingId, user2Id),
-          VerificationTimes.once());
       verifyNoRoomService(VideoServerMockServer.MUTE_PUBLISHED_TRACK);
+      verifyNoRoomService(VideoServerMockServer.SEND_DATA);
     }
 
     @Test
-    @DisplayName(
-        "If the moderated user is not in the videoserver room, it updates the flag without muting"
-            + " any track")
-    void disableAudioStream_testOkModeratedUserNotInVideoServerRoom() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(
-              RoomMemberField.create().id(user1Id).owner(true),
-              RoomMemberField.create().id(user2Id)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(false)));
+    @DisplayName("A participant not connected to the videoserver gets no mute and no notice")
+    void moderatorMute_testOkParticipantNotInTheVideoServerRoom() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
 
       MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  AudioStreamSettingsDto.create()
-                      .enabled(false)
-                      .userToModerate(user2Id.toString())),
-              Map.of("queue-id", user1Queue),
+          mute(
+              meetingId,
+              AudioStreamSettingsDto.create().enabled(false).userToModerate(user2Id.toString()),
               user1Token);
 
       assertEquals(204, response.getStatus());
-      assertFalse(
-          meetingTestUtils
-              .getParticipant(meetingId, user2Id.toString())
-              .orElseThrow()
-              .hasAudioStreamOn());
       verifyNoRoomService(VideoServerMockServer.MUTE_PUBLISHED_TRACK);
+      verifyNoRoomService(VideoServerMockServer.SEND_DATA);
     }
 
     @Test
-    @DisplayName(
-        "If audio stream is already disabled for another session, correctly it ignores and it"
-            + " returns a status code 204")
-    void disableAudioStream_testOkAudioStreamAlreadyDisabledWithAnotherSession() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(
-              RoomMemberField.create().id(user1Id).owner(true),
-              RoomMemberField.create().id(user2Id)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
-      videoServerMockServer.mockParticipantMicrophone(user2Id.toString(), "TR_mic", false);
+    @DisplayName("Enabling another participant's audio returns a status code 400")
+    void moderatorMute_testErrorEnable() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
 
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  AudioStreamSettingsDto.create()
-                      .enabled(false)
-                      .userToModerate(user2Id.toString())),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user2Id.toString()).orElseThrow();
-      assertFalse(participant.hasAudioStreamOn());
-      verifyRoomService(
-          VideoServerMockServer.MUTE_PUBLISHED_TRACK,
-          "{\"track_sid\":\"TR_mic\",\"muted\":true}",
-          VerificationTimes.once());
+      assertEquals(
+          400,
+          mute(
+                  meetingId,
+                  AudioStreamSettingsDto.create().enabled(true).userToModerate(user2Id.toString()),
+                  user1Token)
+              .getStatus());
+      verifyNoRoomService(VideoServerMockServer.GET_PARTICIPANT);
     }
 
     @Test
-    @DisplayName("If current user isn't a room owner, it returns a status code 403")
-    void disableAudioStream_testErrorCurrentUserNotRoomOwner() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(
-              RoomMemberField.create().id(user1Id),
-              RoomMemberField.create().id(user2Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .videoStreamOn(false)));
+    @DisplayName("Changing one's own audio returns a status code 400")
+    void moderatorMute_testErrorOwnAudio() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
+
+      assertEquals(
+          400,
+          mute(meetingId, AudioStreamSettingsDto.create().enabled(false), user2Token).getStatus());
+      assertEquals(
+          400,
+          mute(
+                  meetingId,
+                  AudioStreamSettingsDto.create().enabled(false).userToModerate(user1Id.toString()),
+                  user1Token)
+              .getStatus());
+      verifyNoRoomService(VideoServerMockServer.GET_PARTICIPANT);
+    }
+
+    @Test
+    @DisplayName("If the current user is not a moderator, it returns a status code 403")
+    void moderatorMute_testErrorCurrentUserNotRoomOwner() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
 
       MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  AudioStreamSettingsDto.create()
-                      .enabled(false)
-                      .userToModerate(user2Id.toString())),
-              Map.of("queue-id", user1Queue),
-              user1Token);
+          mute(
+              meetingId,
+              AudioStreamSettingsDto.create().enabled(false).userToModerate(user1Id.toString()),
+              user2Token);
 
       assertEquals(403, response.getStatus());
-      assertEquals(0, response.getOutput().length);
+      verifyNoRoomService(VideoServerMockServer.MUTE_PUBLISHED_TRACK);
     }
 
     @Test
-    @DisplayName(
-        "If the requested session isn't in the meeting participants, it returns a status code 404")
-    void disableAudioStream_testErrorSessionNotFoundInMeetingParticipants() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(true)));
+    @DisplayName("If the participant to mute isn't in the meeting, it returns a status code 404")
+    void moderatorMute_testErrorUserNotMeetingParticipant() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
 
       MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  AudioStreamSettingsDto.create()
-                      .enabled(false)
-                      .userToModerate(user2Id.toString())),
-              Map.of("queue-id", user1Queue),
+          mute(
+              meetingId,
+              AudioStreamSettingsDto.create().enabled(false).userToModerate(user3Id.toString()),
               user1Token);
 
       assertEquals(404, response.getStatus());
-      assertEquals(0, response.getOutput().length);
     }
 
     @Test
-    @DisplayName("If the requested meeting doesn't exist, it returns a status code 404")
-    void disableAudioStream_testErrorMeetingNotExists() throws Exception {
+    @DisplayName("If the meeting doesn't exist, it returns a status code 404")
+    void moderatorMute_testErrorMeetingNotExists() throws Exception {
       MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(AudioStreamSettingsDto.create().enabled(false)),
-              Map.of("queue-id", user1Queue),
+          mute(
+              UUID.randomUUID(),
+              AudioStreamSettingsDto.create().enabled(false).userToModerate(user2Id.toString()),
               user1Token);
 
       assertEquals(404, response.getStatus());
-      assertEquals(0, response.getOutput().length);
     }
 
     @Test
     @DisplayName("If the user isn’t authenticated, it returns a status code 401")
-    void disableAudioStream_testErrorUnauthenticatedUser() throws Exception {
+    void moderatorMute_testErrorUnauthenticatedUser() throws Exception {
       MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(AudioStreamSettingsDto.create().enabled(false)),
-              Map.of(),
+          mute(
+              UUID.randomUUID(),
+              AudioStreamSettingsDto.create().enabled(false).userToModerate(user2Id.toString()),
               null);
 
       assertEquals(401, response.getStatus());
-      assertEquals(0, response.getOutput().length);
     }
   }
 
   @Nested
-  @DisplayName("Enable screen stream tests")
-  class EnableScreenStreamTests {
+  @DisplayName("Hand tests")
+  class HandTests {
 
     private String url(UUID meetingId) {
-      return String.format("/meetings/%s/media", meetingId);
+      return String.format("/meetings/%s/hand", meetingId);
     }
 
-    @Test
-    @DisplayName(
-        "Screen stream correctly enabled for the current session and it returns a status code 204")
-    void enableScreenStream_testOkEnableWithSessionEqualToCurrent() throws Exception {
+    private UUID meetingOfUser1AndUser2() {
       integrationTestUtils.generateAndSaveRoom(
           Room.create()
               .id(room1Id.toString())
               .type(RoomTypeDto.GROUP)
               .name("name")
               .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .screenStreamOn(false)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertTrue(participant.hasScreenStreamOn());
+          List.of(
+              RoomMemberField.create().id(user1Id).owner(true),
+              RoomMemberField.create().id(user2Id)));
+      return meetingTestUtils.generateAndSaveMeeting(
+          room1Id,
+          List.of(
+              ParticipantBuilder.create(user1Id, user1Queue),
+              ParticipantBuilder.create(user2Id, user2Queue)));
     }
 
-    @Test
-    @DisplayName(
-        "If screen stream is already enabled for the current session, correctly it ignores and"
-            + " returns a status code 204")
-    void enableScreenStream_testOkScreenStreamAlreadyEnabledWithSessionEqualToCurrent()
+    private MockHttpResponse hand(UUID meetingId, HandStatusDto status, String token)
         throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .screenStreamOn(true)));
+      return dispatcher.put(url(meetingId), objectMapper.writeValueAsString(status), Map.of(), token);
+    }
 
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertTrue(participant.hasScreenStreamOn());
+    private JsonNode onlyUpdate() throws Exception {
+      HttpRequest[] updates =
+          videoServerMockServer.retrieveRoomServiceRequests(
+              VideoServerMockServer.UPDATE_PARTICIPANT);
+      assertEquals(1, updates.length);
+      return objectMapper.readTree(updates[0].getBodyAsString());
     }
 
     @Test
     @DisplayName(
-        "If the requested session isn't in the meeting participants, it returns a status code 404")
-    void enableScreenStream_testErrorSessionNotFoundInMeetingParticipants() throws Exception {
+        "A participant raises their hand: the videoserver attribute carries the WSC time, and"
+            + " nothing else changes")
+    void raiseHand_testOk() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
+      videoServerMockServer.mockConnectedParticipant(user2Id.toString(), "{}");
+
+      MockHttpResponse response =
+          hand(meetingId, HandStatusDto.create().raised(true), user2Token);
+
+      assertEquals(204, response.getStatus());
+      JsonNode update = onlyUpdate();
+      assertEquals(meetingId.toString(), update.get("room").asText());
+      assertEquals(user2Id.toString(), update.get("identity").asText());
+      assertEquals(List.of("attributes", "identity", "room"), sortedFields(update));
+      assertTrue(
+          update
+              .path("attributes")
+              .path("hand_raised_at")
+              .asText()
+              .matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z"));
+    }
+
+    private List<String> sortedFields(JsonNode node) {
+      List<String> fields = new ArrayList<>();
+      node.fieldNames().forEachRemaining(fields::add);
+      return fields.stream().sorted().toList();
+    }
+
+    @Test
+    @DisplayName("A participant lowers their hand: the videoserver attribute is deleted")
+    void lowerHand_testOk() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
+      videoServerMockServer.mockConnectedParticipant(
+          user2Id.toString(), "{\"hand_raised_at\":\"2026-12-14T10:00:00.000Z\"}");
+
+      MockHttpResponse response =
+          hand(meetingId, HandStatusDto.create().raised(false), user2Token);
+
+      assertEquals(204, response.getStatus());
+      assertEquals(
+          objectMapper.readTree("{\"hand_raised_at\":\"\"}"), onlyUpdate().get("attributes"));
+    }
+
+    @Test
+    @DisplayName("A raised hand raised again keeps its time")
+    void raiseHand_testOkAlreadyRaised() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
+      videoServerMockServer.mockConnectedParticipant(
+          user2Id.toString(), "{\"hand_raised_at\":\"2026-12-14T10:00:00.000Z\"}");
+
+      MockHttpResponse response =
+          hand(meetingId, HandStatusDto.create().raised(true), user2Token);
+
+      assertEquals(204, response.getStatus());
+      verifyNoRoomService(VideoServerMockServer.UPDATE_PARTICIPANT);
+    }
+
+    @Test
+    @DisplayName("A moderator lowers another participant's hand")
+    void lowerHand_testOkModerator() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
+      videoServerMockServer.mockConnectedParticipant(
+          user2Id.toString(), "{\"hand_raised_at\":\"2026-12-14T10:00:00.000Z\"}");
+
+      MockHttpResponse response =
+          hand(
+              meetingId,
+              HandStatusDto.create().raised(false).userToModerate(user2Id.toString()),
+              user1Token);
+
+      assertEquals(204, response.getStatus());
+      JsonNode update = onlyUpdate();
+      assertEquals(user2Id.toString(), update.get("identity").asText());
+      assertEquals(objectMapper.readTree("{\"hand_raised_at\":\"\"}"), update.get("attributes"));
+    }
+
+    @Test
+    @DisplayName(
+        "If the participant is not connected to the videoserver, it returns a status code 424")
+    void raiseHand_testErrorNotConnectedToTheVideoServer() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
+
+      MockHttpResponse response =
+          hand(meetingId, HandStatusDto.create().raised(true), user2Token);
+
+      assertEquals(424, response.getStatus());
+      verifyNoRoomService(VideoServerMockServer.UPDATE_PARTICIPANT);
+    }
+
+    @Test
+    @DisplayName("Raising another participant's hand returns a status code 400")
+    void raiseHand_testErrorForAnotherUser() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
+
+      MockHttpResponse response =
+          hand(
+              meetingId,
+              HandStatusDto.create().raised(true).userToModerate(user2Id.toString()),
+              user1Token);
+
+      assertEquals(400, response.getStatus());
+      verifyNoRoomService(VideoServerMockServer.UPDATE_PARTICIPANT);
+    }
+
+    @Test
+    @DisplayName(
+        "If a non-moderator lowers another participant's hand, it returns a status code 403")
+    void lowerHand_testErrorNotAModerator() throws Exception {
+      UUID meetingId = meetingOfUser1AndUser2();
+
+      MockHttpResponse response =
+          hand(
+              meetingId,
+              HandStatusDto.create().raised(false).userToModerate(user1Id.toString()),
+              user2Token);
+
+      assertEquals(403, response.getStatus());
+      verifyNoRoomService(VideoServerMockServer.UPDATE_PARTICIPANT);
+    }
+
+    @Test
+    @DisplayName("If the user isn't a meeting participant, it returns a status code 404")
+    void raiseHand_testErrorUserNotMeetingParticipant() throws Exception {
       integrationTestUtils.generateAndSaveRoom(
           Room.create()
               .id(room1Id.toString())
@@ -2724,193 +2081,21 @@ class MeetingApiIT {
               RoomMemberField.create().id(user2Id)));
       UUID meetingId =
           meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .audioStreamOn(false)
-                      .screenStreamOn(false)));
+              room1Id, List.of(ParticipantBuilder.create(user1Id, user1Queue)));
 
       MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
+          hand(meetingId, HandStatusDto.create().raised(true), user2Token);
 
       assertEquals(404, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-    }
-
-    @Test
-    @DisplayName("If the requested meeting doesn't exist, it returns a status code 404")
-    void enableScreenStream_testErrorMeetingNotExists() throws Exception {
-      MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-      assertEquals(404, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-    }
-
-    @Test
-    @DisplayName("If sdp is not present then it enables the stream and returns a status code 204")
-    void enableScreenStream_testOkSdpNotPresent() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .videoStreamOn(false)
-                      .screenStreamOn(false)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertTrue(participant.hasScreenStreamOn());
-    }
-
-    @Test
-    @DisplayName("If the user isn’t authenticated then it returns a status code 401")
-    void enableScreenStream_testErrorUnauthenticatedUser() throws Exception {
-      MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true)),
-              Map.of(),
-              null);
-
-      assertEquals(401, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-    }
-  }
-
-  @Nested
-  @DisplayName("Disable screen stream tests")
-  class DisableScreenStreamTests {
-
-    private String url(UUID meetingId) {
-      return String.format("/meetings/%s/media", meetingId);
-    }
-
-    @Test
-    @DisplayName(
-        "It disables the screen stream for the current session and returns a status code 204")
-    void disableScreenStream_testOkDisableWithSessionEqualToCurrent() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .screenStreamOn(true)));
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(false)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertFalse(participant.hasScreenStreamOn());
-    }
-
-    @Test
-    @DisplayName(
-        "If screen stream is already disabled for the current session, correctly it ignores and"
-            + " returns a status code 204")
-    void disableScreenStream_testOkScreenStreamAlreadyDisabledWithSessionEqualToCurrent()
-        throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .audioStreamOn(true)
-                      .screenStreamOn(false)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(false)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertFalse(participant.hasScreenStreamOn());
-    }
-
-    @Test
-    @DisplayName("If the requested meeting doesn't exist, it returns a status code 404")
-    void disableScreenStream_testErrorMeetingNotExists() throws Exception {
-      MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(false)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(404, response.getStatus());
-      assertEquals(0, response.getOutput().length);
     }
 
     @Test
     @DisplayName("If the user isn’t authenticated, it returns a status code 401")
-    void disableScreenStream_testErrorUnauthenticatedUser() throws Exception {
+    void raiseHand_testErrorUnauthenticatedUser() throws Exception {
       MockHttpResponse response =
-          dispatcher.put(
-              url(UUID.randomUUID()),
-              objectMapper.writeValueAsString(
-                  MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(false)),
-              Map.of(),
-              null);
+          hand(UUID.randomUUID(), HandStatusDto.create().raised(true), null);
 
       assertEquals(401, response.getStatus());
-      assertEquals(0, response.getOutput().length);
     }
   }
 
@@ -3073,117 +2258,4 @@ class MeetingApiIT {
     }
   }
 
-  @Nested
-  @DisplayName("Raise hand tests")
-  class RaiseHandTests {
-
-    private String url(UUID meetingId) {
-      return String.format("/meetings/%s/hand", meetingId);
-    }
-
-    @Test
-    @DisplayName(
-        "It raises the hand for the current session in a meeting and returns a status code 204")
-    void raiseHand_testOk() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id, List.of(ParticipantBuilder.create(user1Id, user1Queue)));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(HandStatusDto.create().raised(true)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertNotNull(participant.getHandRaisedAt());
-    }
-
-    @Test
-    @DisplayName(
-        "It stop raising the hand for the current session in a meeting and returns a status code"
-            + " 204")
-    void stopRaisingHand_testOk() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(RoomMemberField.create().id(user1Id).owner(true)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)
-                      .handRaisedAt(OffsetDateTime.parse("2025-04-04T15:34:17Z"))));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(HandStatusDto.create().raised(false)),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-
-      Participant participant =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertNull(participant.getHandRaisedAt());
-    }
-
-    @Test
-    @DisplayName(
-        "If requester is a moderator it stop raising the hand for another session in a meeting and"
-            + " returns a status code 204")
-    void stopRaisingHand_testOkModerator() throws Exception {
-      integrationTestUtils.generateAndSaveRoom(
-          Room.create()
-              .id(room1Id.toString())
-              .type(RoomTypeDto.GROUP)
-              .name("name")
-              .description("description"),
-          List.of(
-              RoomMemberField.create().id(user1Id).owner(true),
-              RoomMemberField.create().id(user2Id).owner(false)));
-      UUID meetingId =
-          meetingTestUtils.generateAndSaveMeeting(
-              room1Id,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue),
-                  ParticipantBuilder.create(user2Id, user2Queue)
-                      .handRaisedAt(OffsetDateTime.parse("2025-04-04T15:34:17Z"))));
-
-      MockHttpResponse response =
-          dispatcher.put(
-              url(meetingId),
-              objectMapper.writeValueAsString(
-                  HandStatusDto.create().raised(false).userToModerate(user2Id.toString())),
-              Map.of("queue-id", user1Queue),
-              user1Token);
-
-      assertEquals(204, response.getStatus());
-      assertEquals(0, response.getOutput().length);
-
-      Participant participantUser1 =
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).orElseThrow();
-      assertNull(participantUser1.getHandRaisedAt());
-      Participant participantUser2 =
-          meetingTestUtils.getParticipant(meetingId, user2Id.toString()).orElseThrow();
-      assertNull(participantUser2.getHandRaisedAt());
-    }
-  }
 }

@@ -19,20 +19,29 @@ import com.zextras.carbonio.chats.core.logging.ChatsLogger;
 import com.zextras.carbonio.chats.core.repository.MeetingRepository;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import jakarta.annotation.Nullable;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 @Singleton
 public class VideoServerServiceImpl implements VideoServerService {
 
   public static final String CONNECTION_PATH = "/services/videoserver";
   public static final String VIDEO_SERVER_NAME = "carbonio-videoserver";
+  public static final String HAND_RAISED_AT = "hand_raised_at";
+  public static final String MODERATION_TOPIC = "carbonio.moderation";
+
+  private static final DateTimeFormatter HAND_RAISED_AT_FORMAT =
+      DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
 
   private final VideoServerClient videoServerClient;
   private final VideoServerMonitor videoServerMonitor;
@@ -201,7 +210,7 @@ public class VideoServerServiceImpl implements VideoServerService {
   }
 
   @Override
-  public void muteAudioStream(String userId, String meetingId) {
+  public void muteAudioStream(String userId, String meetingId, String moderatorId) {
     Optional<VideoServerClient> client = clientOf(meetingId);
     Optional<VideoServerParticipant> participant =
         client.flatMap(c -> c.getParticipant(meetingId, userId));
@@ -211,10 +220,53 @@ public class VideoServerServiceImpl implements VideoServerService {
               "%s is not connected to videoserver room %s, nothing to mute", userId, meetingId));
       return;
     }
-    participant
-        .get()
-        .unmutedMicrophones()
-        .forEach(track -> client.get().mutePublishedTrack(meetingId, userId, track.sid()));
+    List<VideoServerParticipant.Track> microphones = participant.get().unmutedMicrophones();
+    microphones.forEach(track -> client.get().mutePublishedTrack(meetingId, userId, track.sid()));
+    if (!microphones.isEmpty()) {
+      tellMicrophoneMuted(client.get(), meetingId, userId, moderatorId);
+    }
+  }
+
+  private void tellMicrophoneMuted(
+      VideoServerClient node, String meetingId, String userId, String moderatorId) {
+    String payload =
+        String.format(
+            "{\"type\":\"microphoneMuted\",\"moderatorId\":\"%s\"}",
+            UUID.fromString(moderatorId));
+    try {
+      node.sendData(
+          meetingId, List.of(userId), MODERATION_TOPIC, payload.getBytes(StandardCharsets.UTF_8));
+    } catch (VideoServerException e) {
+      ChatsLogger.warn(
+          String.format(
+              "%s was muted in videoserver room %s but not told by whom: %s",
+              userId, meetingId, e.getDebugInfo()));
+    }
+  }
+
+  @Override
+  public void setHandRaised(String userId, String meetingId, boolean raised) {
+    VideoServerClient node =
+        clientOf(meetingId)
+            .orElseThrow(
+                () ->
+                    new VideoServerException(
+                        "No video server is serving the meeting " + meetingId));
+    VideoServerParticipant participant =
+        node.getParticipant(meetingId, userId)
+            .orElseThrow(
+                () ->
+                    new VideoServerException(
+                        String.format(
+                            "%s is not connected to videoserver room %s", userId, meetingId)));
+    boolean raisedNow = !participant.attributes().getOrDefault(HAND_RAISED_AT, "").isEmpty();
+    if (raisedNow == raised) {
+      return;
+    }
+    node.updateParticipantAttributes(
+        meetingId,
+        userId,
+        Map.of(HAND_RAISED_AT, raised ? HAND_RAISED_AT_FORMAT.format(Instant.now(clock)) : ""));
   }
 
   @Override

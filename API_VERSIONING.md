@@ -19,13 +19,24 @@ meeting media.
   connected). The room is created on the videoserver if needed. `404 Not Found` when the meeting does
   not exist or the user is not one of its participants, `400 Bad Request` when the meeting is not
   active, `424 Failed Dependency` when no videoserver is reachable.
-- **API**: Removed PUT `/meetings/{meetingId}/media/answer`, `/media/subscribe`, `/media/quality`,
-  `/audio/offer`, `/audio/iceRestart`, `/video/iceRestart` and `/screen/iceRestart`, and the `sdp`
-  field of `MediaStreamSettings`. PUT `/meetings/{meetingId}/media` no longer requires `sdp` to enable
-  a stream: it only updates the flag and sends `MeetingMediaStreamChanged` (`active` true or false) to
-  the meeting participants.
-- **API**: PUT `/meetings/{meetingId}/audio` with `userToModerate` also mutes the target's microphone
-  on the videoserver (soft mute: the user can unmute).
+- **API**: Removed PUT `/meetings/{meetingId}/media`, `/media/answer`, `/media/subscribe`,
+  `/media/quality`, `/audio/offer`, `/audio/iceRestart`, `/video/iceRestart` and
+  `/screen/iceRestart`, with `MediaStreamSettings`. POST `/meetings/{meetingId}/join` takes no body
+  (`JoinSettings` removed). Call state lives on the videoserver: the client publishes, mutes and
+  unpublishes its own tracks, and the meeting participants see the state from the videoserver room.
+- **API**: Removed `audioStreamEnabled`, `videoStreamEnabled`, `screenStreamEnabled` and
+  `handRaisedAt` from `Participant`.
+- **API**: PUT `/meetings/{meetingId}/audio` is only the moderator mute: `{ "enabled": false,
+  "userToModerate": "<uuid>" }` with a target other than the caller, else `400 Bad Request`;
+  `403 Forbidden` when the caller is not a moderator. It mutes the target's microphone on the
+  videoserver (soft mute: the user can unmute) and, when a microphone was muted, sends the target
+  alone a reliable videoserver data packet on topic `carbonio.moderation`:
+  `{"type":"microphoneMuted","moderatorId":"<uuid>"}`. No `/events` event. `424 Failed Dependency`
+  when the videoserver fails the mute.
+- **API**: PUT `/meetings/{meetingId}/hand` keeps its body and permission rules and sets the
+  videoserver participant attribute `hand_raised_at` (WSC time, ISO-8601 UTC with milliseconds;
+  deleted to lower the hand). Nothing is stored and no `/events` event is sent. `424 Failed
+  Dependency` when the participant is not connected to the videoserver room or the update fails.
 - **API**: POST `/meetings/{meetingId}/kick` and `/meetings/{meetingId}/stop` (and the other ways a
   meeting stops) send their event first and remove the participant or close the media room on the
   videoserver about 1.5 seconds later, so the client can leave on its own. A failure of that removal
@@ -33,8 +44,10 @@ meeting media.
   revokes the videoserver tokens of everyone who was in it, unless they joined it again: a client
   must ask `GET /meetings/{meetingId}/media/connection` for a new token after a restart.
 - **WebSocket (outbound)**: Removed `MeetingAudioAnswered`, `MeetingSdpOffered`,
-  `MeetingSdpAnswered`, `MeetingParticipantTalking`, `MeetingParticipantSubscribed` and
-  `MeetingParticipantUplinkStatusChanged`: the videoserver provides these to the client.
+  `MeetingSdpAnswered`, `MeetingParticipantTalking`, `MeetingParticipantSubscribed`,
+  `MeetingParticipantUplinkStatusChanged`, `MeetingAudioStreamChanged`, `MeetingMediaStreamChanged`,
+  `MeetingParticipantHandRaised` and `MeetingParticipantHandRaisedList`: the videoserver provides
+  these to the client.
 - **WebSocket (inbound)**: Removed the `UplinkStatusUpdate` frame (now ignored). `IceRestart`
   keeps its meaning: it re-binds the meeting participant to the new events socket.
 

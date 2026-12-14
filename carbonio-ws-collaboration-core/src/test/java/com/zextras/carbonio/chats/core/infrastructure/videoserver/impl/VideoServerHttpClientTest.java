@@ -235,6 +235,82 @@ class VideoServerHttpClientTest {
     }
 
     @Test
+    void getParticipant_readsItsAttributes() {
+      reply(
+          200,
+          "{\"identity\":\""
+              + USER
+              + "\",\"tracks\":[],\"attributes\":{\"hand_raised_at\":\"2026-12-11T10:00:00.042Z\"}}");
+
+      VideoServerParticipant participant = client().getParticipant(ROOM, USER).orElseThrow();
+
+      assertEquals(Map.of("hand_raised_at", "2026-12-11T10:00:00.042Z"), participant.attributes());
+    }
+
+    @Test
+    void getParticipant_withoutAttributes_hasNone() {
+      reply(200, "{\"identity\":\"" + USER + "\",\"tracks\":[]}");
+
+      assertEquals(Map.of(), client().getParticipant(ROOM, USER).orElseThrow().attributes());
+    }
+
+    @Test
+    void updateParticipantAttributes_sendsTheAttributesOnly_withARoomAdminToken()
+        throws IOException {
+      reply(200, "{\"identity\":\"" + USER + "\"}");
+
+      client()
+          .updateParticipantAttributes(
+              ROOM, USER, Map.of("hand_raised_at", "2026-12-11T10:00:00.042Z"));
+
+      Recorded request = only();
+      assertEquals("/twirp/livekit.RoomService/UpdateParticipant", request.path());
+      assertEquals(
+          objectMapper.readTree(
+              "{\"room\":\""
+                  + ROOM
+                  + "\",\"identity\":\""
+                  + USER
+                  + "\",\"attributes\":{\"hand_raised_at\":\"2026-12-11T10:00:00.042Z\"}}"),
+          body(request));
+      assertFalse(body(request).has("permission"));
+      assertEquals(
+          objectMapper.readTree("{\"room\":\"" + ROOM + "\",\"roomAdmin\":true}"),
+          claims(request).get("video"));
+    }
+
+    @Test
+    void updateParticipantAttributes_withAnEmptyValue_sendsItToDeleteTheAttribute()
+        throws IOException {
+      client().updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", ""));
+
+      assertEquals("", body(only()).path("attributes").path("hand_raised_at").asText("missing"));
+    }
+
+    @Test
+    void sendData_sendsAReliablePacketToTheGivenIdentities_withItsTopic() throws IOException {
+      byte[] data = "{\"type\":\"microphoneMuted\"}".getBytes(StandardCharsets.UTF_8);
+
+      client().sendData(ROOM, List.of(USER), "carbonio.moderation", data);
+
+      Recorded request = only();
+      assertEquals("/twirp/livekit.RoomService/SendData", request.path());
+      assertEquals(
+          objectMapper.readTree(
+              "{\"room\":\""
+                  + ROOM
+                  + "\",\"data\":\""
+                  + Base64.getEncoder().encodeToString(data)
+                  + "\",\"kind\":\"RELIABLE\",\"destination_identities\":[\""
+                  + USER
+                  + "\"],\"topic\":\"carbonio.moderation\"}"),
+          body(request));
+      assertEquals(
+          objectMapper.readTree("{\"room\":\"" + ROOM + "\",\"roomAdmin\":true}"),
+          claims(request).get("video"));
+    }
+
+    @Test
     void updateRoomMetadata_sendsTheMetadataAsAString() throws IOException {
       assertTrue(client().updateRoomMetadata(ROOM, "{\"recording\":{\"session\":\"s1\"}}"));
 
@@ -308,6 +384,26 @@ class VideoServerHttpClientTest {
       reply(404, "{\"code\":\"not_found\",\"msg\":\"track not found\"}");
 
       assertThrows(VideoServerException.class, () -> client().mutePublishedTrack(ROOM, USER, "TR"));
+    }
+
+    @Test
+    void updateParticipantAttributes_ofAParticipantNotConnected_fails() {
+      reply(404, "{\"code\":\"not_found\",\"msg\":\"participant does not exist\"}");
+
+      VideoServerException error =
+          assertThrows(
+              VideoServerException.class,
+              () -> client().updateParticipantAttributes(ROOM, USER, Map.of("hand_raised_at", "")));
+      assertFalse(error instanceof VideoServerUnreachableException);
+    }
+
+    @Test
+    void sendData_toAMissingRoom_fails() {
+      reply(404, "{\"code\":\"not_found\",\"msg\":\"room not found\"}");
+
+      assertThrows(
+          VideoServerException.class,
+          () -> client().sendData(ROOM, List.of(USER), "carbonio.moderation", new byte[] {1}));
     }
 
     @Test

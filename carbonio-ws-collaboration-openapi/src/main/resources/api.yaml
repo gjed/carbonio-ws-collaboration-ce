@@ -850,8 +850,6 @@ paths:
       operationId: joinMeeting
       parameters:
         - $ref: "#/components/parameters/pathMeetingId"
-      requestBody:
-        $ref: "#/components/requestBodies/JoinMeetingRequest"
       responses:
         200:
           $ref: "#/components/responses/200JoinMeetingResponse"
@@ -921,29 +919,6 @@ paths:
           $ref: "#/components/responses/403ForbiddenResponse"
         404:
           $ref: "#/components/responses/404NotFoundResponse"
-  /meetings/{meetingId}/media:
-    put:
-      tags:
-        - Meetings
-      summary: Update media stream status for the current session
-      description: |
-        Declares that the current user started or stopped publishing the video or screen stream.
-        The flag drives the participant icons only: media goes to the videoserver directly.
-        Every meeting participant receives MeetingMediaStreamChanged.
-      operationId: updateMediaStream
-      parameters:
-        - $ref: "#/components/parameters/pathMeetingId"
-      requestBody:
-        $ref: "#/components/requestBodies/UpdateMediaStreamRequest"
-      responses:
-        204:
-          $ref: "#/components/responses/204MediaStreamResponse"
-        401:
-          $ref: "#/components/responses/401UnauthorizedResponse"
-        403:
-          $ref: "#/components/responses/403ForbiddenResponse"
-        404:
-          $ref: "#/components/responses/404NotFoundResponse"
   /meetings/{meetingId}/media/connection:
     get:
       tags:
@@ -973,7 +948,16 @@ paths:
     put:
       tags:
         - Meetings
-      summary: Update audio stream status for a user, a moderator can disable audio for another user
+      summary: A moderator mutes the microphone of another participant
+      description: |
+        Only the moderator action exists: `enabled` false and `userToModerate` set to another
+        participant; any other body is 400. The caller must be a moderator (room owner, else 403)
+        and a participant of the meeting, like the target (else 404). The videoserver mutes the
+        target's published microphone tracks; when one was muted, the target alone receives a
+        reliable videoserver data packet with topic `carbonio.moderation` and payload
+        `{"type":"microphoneMuted","moderatorId":"<uuid>"}`. A target without a published
+        microphone is left as is. Microphone state is videoserver track state: no event is sent on
+        /events. 424 when the videoserver fails.
       operationId: updateAudioStream
       parameters:
         - $ref: "#/components/parameters/pathMeetingId"
@@ -982,17 +966,28 @@ paths:
       responses:
         204:
           $ref: "#/components/responses/204AudioStreamResponse"
+        400:
+          $ref: "#/components/responses/400BadRequestResponse"
         401:
           $ref: "#/components/responses/401UnauthorizedResponse"
         403:
           $ref: "#/components/responses/403ForbiddenResponse"
         404:
           $ref: "#/components/responses/404NotFoundResponse"
+        424:
+          $ref: "#/components/responses/424VideoServerFailedDependencyResponse"
   /meetings/{meetingId}/hand:
     put:
       tags:
         - Meetings
       summary: Update hand status for a user during a meeting, a moderator can lower down the hand for another user
+      description: |
+        A participant raises or lowers their own hand; a moderator (room owner) lowers another
+        participant's hand; nobody raises another participant's hand (400). The hand is the
+        videoserver participant attribute `hand_raised_at`: the raise time (ISO-8601 UTC with
+        milliseconds), removed when lowered. The videoserver distributes it to the meeting; no
+        event is sent on /events. The target must be connected to the meeting's videoserver room,
+        else 424, as for any videoserver failure.
       operationId: updateHandStatus
       parameters:
         - $ref: '#/components/parameters/pathMeetingId'
@@ -1001,12 +996,16 @@ paths:
       responses:
         204:
           $ref: '#/components/responses/204HandStatusResponse'
+        400:
+          $ref: '#/components/responses/400BadRequestResponse'
         401:
           $ref: '#/components/responses/401UnauthorizedResponse'
         403:
           $ref: '#/components/responses/403ForbiddenResponse'
         404:
           $ref: '#/components/responses/404NotFoundResponse'
+        424:
+          $ref: '#/components/responses/424VideoServerFailedDependencyResponse'
 components:
   parameters:
     pathRoomId:
@@ -1336,13 +1335,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ForwardMessagesList'
-    JoinMeetingRequest:
-      description: user request containing its streams settings to join a meeting
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/JoinSettings'
     CreateMeetingRequest:
       description: Data to create a new meeting
       required: true
@@ -1350,13 +1342,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/NewMeetingData'
-    UpdateMediaStreamRequest:
-      description: user request to update a media stream status
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/MediaStreamSettings'
     UpdateAudioStreamRequest:
       description: user request to update a meeting stream status
       required: true
@@ -1599,9 +1584,7 @@ components:
     204DeclineMeetingResponse:
       description: The user declined the meeting invitation successfully
     204AudioStreamResponse:
-      description: The status of audio stream changed successfully
-    204MediaStreamResponse:
-      description: The status of media stream changed successfully
+      description: The moderator mute was applied
     204HandStatusResponse:
       description: The hand action has been performed successfully
     202VideoPreviewGeneratingResponse:
@@ -2191,28 +2174,11 @@ components:
               type: string
               readOnly: true
               description: Reference to the user queue of the user
-            audioStreamEnabled:
-              type: boolean
-              readOnly: true
-              description: indicates the audio stream status
-            videoStreamEnabled:
-              type: boolean
-              readOnly: true
-              description: indicates the video stream status
-            screenStreamEnabled:
-              type: boolean
-              readOnly: true
-              description: indicates the screen share stream status
             joinedAt:
               type: string
               format: date-time
               readOnly: true
               description: participant joining timestamp
-            handRaisedAt:
-              type: string
-              format: date-time
-              readOnly: true
-              description: participant hand raising timestamp
     Meeting:
       type: object
       description: Meeting data
@@ -2249,33 +2215,6 @@ components:
           description: meeting starting time
         meetingType:
           $ref: '#/components/schemas/MeetingType'
-    JoinSettings:
-      type: object
-      description: user's streams settings to join a meeting
-      properties:
-        audioStreamEnabled:
-          type: boolean
-          default: false
-          description: indicates the audio stream status to join the meeting
-        videoStreamEnabled:
-          type: boolean
-          default: false
-          description: indicates the video stream status to join the meeting
-      required: [audioStreamEnabled, videoStreamEnabled]
-    MediaStreamSettings:
-      type: object
-      description: settings to apply on user's media stream
-      properties:
-        type:
-          type: string
-          description: indicates the media stream type
-          enum:
-            - video
-            - screen
-        enabled:
-          type: boolean
-          description: indicates the status to change the media stream to
-      required: [type, enabled]
     MediaConnection:
       type: object
       description: how the current user connects to the videoserver for a meeting
@@ -2290,14 +2229,14 @@ components:
       required: [path, token]
     AudioStreamSettings:
       type: object
-      description: settings to apply on user's audio stream
+      description: a moderator mute; the only accepted body is enabled false with another participant
       properties:
         enabled:
           type: boolean
-          description: indicates the status to change the audio stream to
+          description: must be false
         userToModerate:
           type: string
-          description: optional user to mute if i'm a moderator, only works if enabled is false
+          description: the participant to mute, not the caller
       required: [enabled]
     SimulcastTier:
       type: object

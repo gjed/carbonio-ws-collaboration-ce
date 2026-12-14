@@ -19,7 +19,9 @@ public interface VideoServerService extends HealthIndicator {
 
   void kickMeetingParticipant(String userId, String meetingId);
 
-  void muteAudioStream(String userId, String meetingId);
+  void muteAudioStream(String userId, String meetingId, String moderatorId);
+
+  void setHandRaised(String userId, String meetingId, boolean raised);
 
   void probe();
 }

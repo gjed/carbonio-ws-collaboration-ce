@@ -44,6 +44,7 @@ import com.zextras.carbonio.chats.core.infrastructure.videoserver.impl.VideoServ
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
 import com.zextras.carbonio.chats.core.repository.MeetingRepository;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -52,6 +53,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -539,50 +541,82 @@ class VideoServerServiceImplTest {
     @Nested
     class MuteAudioStream {
 
+      private static final byte[] NOTICE =
+          ("{\"type\":\"microphoneMuted\",\"moderatorId\":\"" + OTHER_USER + "\"}")
+              .getBytes(StandardCharsets.UTF_8);
+
       @Test
-      void mutesEveryUnmutedMicrophoneTrack_only() {
-        when(meetingNode.getParticipant(MEETING, USER))
-            .thenReturn(
-                Optional.of(
-                    new VideoServerParticipant(
-                        USER,
-                        List.of(
-                            new Track("TR_cam", "CAMERA", false),
-                            new Track("TR_screen", "SCREEN_SHARE", false),
-                            new Track("TR_mic1", "MICROPHONE", false),
-                            new Track("TR_mic2", "MICROPHONE", true),
-                            new Track("TR_mic3", "MICROPHONE", false)))));
+      void mutesEveryUnmutedMicrophoneTrack_only_thenTellsTheParticipantAlone() {
+        connected(
+            Map.of(),
+            new Track("TR_cam", "CAMERA", false),
+            new Track("TR_screen", "SCREEN_SHARE", false),
+            new Track("TR_mic1", "MICROPHONE", false),
+            new Track("TR_mic2", "MICROPHONE", true),
+            new Track("TR_mic3", "MICROPHONE", false));
 
-        service.muteAudioStream(USER, MEETING);
+        service.muteAudioStream(USER, MEETING, OTHER_USER);
 
-        verify(meetingNode).mutePublishedTrack(MEETING, USER, "TR_mic1");
-        verify(meetingNode).mutePublishedTrack(MEETING, USER, "TR_mic3");
+        InOrder order = inOrder(meetingNode);
+        order.verify(meetingNode).mutePublishedTrack(MEETING, USER, "TR_mic1");
+        order.verify(meetingNode).mutePublishedTrack(MEETING, USER, "TR_mic3");
+        order.verify(meetingNode).sendData(MEETING, List.of(USER), "carbonio.moderation", NOTICE);
         verify(meetingNode, never()).mutePublishedTrack(MEETING, USER, "TR_mic2");
         verify(meetingNode, never()).mutePublishedTrack(MEETING, USER, "TR_cam");
         verify(meetingNode, never()).mutePublishedTrack(MEETING, USER, "TR_screen");
       }
 
       @Test
-      void participantNotConnectedToMedia_hasNothingToMute() {
-        when(meetingNode.getParticipant(MEETING, USER)).thenReturn(Optional.empty());
+      void noPublishedMicrophone_mutesNothing_andSendsNoNotice() {
+        connected(Map.of(), new Track("TR_cam", "CAMERA", false));
 
-        service.muteAudioStream(USER, MEETING);
+        service.muteAudioStream(USER, MEETING, OTHER_USER);
 
         verify(meetingNode, never()).mutePublishedTrack(anyString(), anyString(), anyString());
+        verify(meetingNode, never()).sendData(any(), any(), any(), any());
       }
 
       @Test
-      void failingMute_failsTheModeration() {
-        when(meetingNode.getParticipant(MEETING, USER))
-            .thenReturn(
-                Optional.of(
-                    new VideoServerParticipant(
-                        USER, List.of(new Track("TR_mic", "MICROPHONE", false)))));
+      void microphoneAlreadyMuted_sendsNoNotice() {
+        connected(Map.of(), new Track("TR_mic", "MICROPHONE", true));
+
+        service.muteAudioStream(USER, MEETING, OTHER_USER);
+
+        verify(meetingNode, never()).mutePublishedTrack(anyString(), anyString(), anyString());
+        verify(meetingNode, never()).sendData(any(), any(), any(), any());
+      }
+
+      @Test
+      void participantNotConnectedToMedia_hasNothingToMute() {
+        when(meetingNode.getParticipant(MEETING, USER)).thenReturn(Optional.empty());
+
+        service.muteAudioStream(USER, MEETING, OTHER_USER);
+
+        verify(meetingNode, never()).mutePublishedTrack(anyString(), anyString(), anyString());
+        verify(meetingNode, never()).sendData(any(), any(), any(), any());
+      }
+
+      @Test
+      void failingMute_failsTheModeration_andSendsNoNotice() {
+        connected(Map.of(), new Track("TR_mic", "MICROPHONE", false));
         doThrow(new VideoServerException("rejected"))
             .when(meetingNode)
             .mutePublishedTrack(MEETING, USER, "TR_mic");
 
-        assertThrows(VideoServerException.class, () -> service.muteAudioStream(USER, MEETING));
+        assertThrows(
+            VideoServerException.class, () -> service.muteAudioStream(USER, MEETING, OTHER_USER));
+        verify(meetingNode, never()).sendData(any(), any(), any(), any());
+      }
+
+      @Test
+      void failingNotice_isLogged_andTheMuteStands() {
+        connected(Map.of(), new Track("TR_mic", "MICROPHONE", false));
+        doThrow(new VideoServerException("SendData failed with status 500"))
+            .when(meetingNode)
+            .sendData(MEETING, List.of(USER), "carbonio.moderation", NOTICE);
+
+        assertDoesNotThrow(() -> service.muteAudioStream(USER, MEETING, OTHER_USER));
+        verify(meetingNode).mutePublishedTrack(MEETING, USER, "TR_mic");
       }
 
       @Test
@@ -590,8 +624,89 @@ class VideoServerServiceImplTest {
         when(meetingNode.getParticipant(MEETING, USER))
             .thenThrow(new VideoServerUnreachableException("down"));
 
-        assertThrows(VideoServerException.class, () -> service.muteAudioStream(USER, MEETING));
+        assertThrows(
+            VideoServerException.class, () -> service.muteAudioStream(USER, MEETING, OTHER_USER));
       }
+    }
+
+    @Nested
+    class SetHandRaised {
+
+      @Test
+      void raisesTheHand_withTheWscTimeInMilliseconds_throughTheAttributesOnly() {
+        now = NOW.plusMillis(42);
+        connected(Map.of());
+
+        service.setHandRaised(USER, MEETING, true);
+
+        verify(meetingNode)
+            .updateParticipantAttributes(
+                MEETING, USER, Map.of("hand_raised_at", "2026-12-11T10:00:00.042Z"));
+      }
+
+      @Test
+      void wholeSecond_stillCarriesItsMilliseconds() {
+        connected(Map.of());
+
+        service.setHandRaised(USER, MEETING, true);
+
+        verify(meetingNode)
+            .updateParticipantAttributes(
+                MEETING, USER, Map.of("hand_raised_at", "2026-12-11T10:00:00.000Z"));
+      }
+
+      @Test
+      void lowersTheHand_byDeletingTheAttribute() {
+        connected(Map.of("hand_raised_at", "2026-12-11T09:59:00.000Z"));
+
+        service.setHandRaised(USER, MEETING, false);
+
+        verify(meetingNode).updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+      }
+
+      @Test
+      void handAlreadyRaised_keepsItsTime() {
+        connected(Map.of("hand_raised_at", "2026-12-11T09:59:00.000Z"));
+
+        service.setHandRaised(USER, MEETING, true);
+
+        verify(meetingNode, never()).updateParticipantAttributes(any(), any(), any());
+      }
+
+      @Test
+      void handAlreadyDown_changesNothing() {
+        connected(Map.of("other", "kept"));
+
+        service.setHandRaised(USER, MEETING, false);
+
+        verify(meetingNode, never()).updateParticipantAttributes(any(), any(), any());
+      }
+
+      @Test
+      void participantNotConnected_isAVideoServerFailure() {
+        when(meetingNode.getParticipant(MEETING, USER)).thenReturn(Optional.empty());
+
+        VideoServerException error =
+            assertThrows(
+                VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true));
+
+        assertEquals(
+            USER + " is not connected to videoserver room " + MEETING, error.getDebugInfo());
+        verify(meetingNode, never()).updateParticipantAttributes(any(), any(), any());
+      }
+
+      @Test
+      void meetingWithoutANode_isAVideoServerFailure() {
+        nodeOfTheMeeting = Optional.empty();
+
+        assertThrows(VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true));
+        verifyNoInteractions(meetingNode, newNode);
+      }
+    }
+
+    private void connected(Map<String, String> attributes, Track... tracks) {
+      when(meetingNode.getParticipant(MEETING, USER))
+          .thenReturn(Optional.of(new VideoServerParticipant(USER, List.of(tracks), attributes)));
     }
   }
 

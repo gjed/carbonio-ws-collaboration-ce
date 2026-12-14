@@ -12,16 +12,13 @@ import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerCon
 import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
 import com.zextras.carbonio.chats.model.AudioStreamSettingsDto;
 import com.zextras.carbonio.chats.model.HandStatusDto;
-import com.zextras.carbonio.chats.model.JoinSettingsDto;
-import com.zextras.carbonio.chats.model.MediaStreamSettingsDto;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface ParticipantService {
 
-  JoinStatus insertMeetingParticipant(
-      UUID meetingId, JoinSettingsDto joinSettingsDto, UserPrincipal currentUser);
+  JoinStatus insertMeetingParticipant(UUID meetingId, UserPrincipal currentUser);
 
   void removeMeetingParticipant(UUID meetingId, UserPrincipal currentUser);
 
@@ -32,9 +29,6 @@ public interface ParticipantService {
   void removeStaleParticipants(Duration staleParticipantAge);
 
   void kickMeetingParticipant(UUID meetingId, UUID userId, UserPrincipal currentUser);
-
-  void updateMediaStream(
-      UUID meetingId, MediaStreamSettingsDto mediaStreamSettingsDto, UserPrincipal currentUser);
 
   void updateAudioStream(
       UUID meetingId, AudioStreamSettingsDto audioStreamSettingsDto, UserPrincipal currentUser);

@@ -22,16 +22,10 @@ public class ParticipantMapperImpl implements ParticipantMapper {
     if (participant == null) {
       return null;
     }
-    ParticipantDto participantDto =
-        ParticipantDto.create()
-            .userId(UUID.fromString(participant.getUserId()))
-            .queueId(participant.getQueueId())
-            .audioStreamEnabled(Optional.ofNullable(participant.hasAudioStreamOn()).orElse(false))
-            .videoStreamEnabled(Optional.ofNullable(participant.hasVideoStreamOn()).orElse(false))
-            .screenStreamEnabled(Optional.ofNullable(participant.hasScreenStreamOn()).orElse(false))
-            .joinedAt(participant.getCreatedAt());
-    Optional.ofNullable(participant.getHandRaisedAt()).ifPresent(participantDto::handRaisedAt);
-    return participantDto;
+    return ParticipantDto.create()
+        .userId(UUID.fromString(participant.getUserId()))
+        .queueId(participant.getQueueId())
+        .joinedAt(participant.getCreatedAt());
   }
 
   @Override

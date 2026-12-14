@@ -36,15 +36,6 @@ public class Participant {
   @Column(name = "QUEUE_ID", length = 64, nullable = false)
   private String queueId;
 
-  @Column(name = "AUDIO_STREAM_ON")
-  private Boolean audioStreamOn = false;
-
-  @Column(name = "VIDEO_STREAM_ON")
-  private Boolean videoStreamOn = false;
-
-  @Column(name = "SCREEN_STREAM_ON")
-  private Boolean screenStreamOn = false;
-
   @Column(name = "CREATED_AT")
   @Temporal(TemporalType.TIMESTAMP)
   @WhenCreated
@@ -54,10 +45,6 @@ public class Participant {
   @Temporal(TemporalType.TIMESTAMP)
   @WhenModified
   private OffsetDateTime updatedAt;
-
-  @Column(name = "HAND_RAISED_AT")
-  @Temporal(TemporalType.TIMESTAMP)
-  private OffsetDateTime handRaisedAt;
 
   public Participant() {
     this.id = ParticipantId.create();
@@ -109,33 +96,6 @@ public class Participant {
     return this;
   }
 
-  public Boolean hasAudioStreamOn() {
-    return audioStreamOn;
-  }
-
-  public Participant audioStreamOn(Boolean audioStreamOn) {
-    this.audioStreamOn = audioStreamOn;
-    return this;
-  }
-
-  public Boolean hasVideoStreamOn() {
-    return videoStreamOn;
-  }
-
-  public Participant videoStreamOn(Boolean videoStreamOn) {
-    this.videoStreamOn = videoStreamOn;
-    return this;
-  }
-
-  public Boolean hasScreenStreamOn() {
-    return screenStreamOn;
-  }
-
-  public Participant screenStreamOn(Boolean screenStreamOn) {
-    this.screenStreamOn = screenStreamOn;
-    return this;
-  }
-
   public OffsetDateTime getCreatedAt() {
     return createdAt;
   }
@@ -154,27 +114,14 @@ public class Participant {
     return this;
   }
 
-  public OffsetDateTime getHandRaisedAt() {
-    return handRaisedAt;
-  }
-
-  public Participant handRaisedAt(OffsetDateTime handRaisedAt) {
-    this.handRaisedAt = handRaisedAt;
-    return this;
-  }
-
   @Override
   public boolean equals(Object o) {
     if (!(o instanceof Participant that)) return false;
     return Objects.equals(getId(), that.getId())
         && Objects.equals(getUserId(), that.getUserId())
         && Objects.equals(getQueueId(), that.getQueueId())
-        && Objects.equals(audioStreamOn, that.audioStreamOn)
-        && Objects.equals(videoStreamOn, that.videoStreamOn)
-        && Objects.equals(screenStreamOn, that.screenStreamOn)
         && Objects.equals(getCreatedAt(), that.getCreatedAt())
-        && Objects.equals(getUpdatedAt(), that.getUpdatedAt())
-        && Objects.equals(getHandRaisedAt(), that.getHandRaisedAt());
+        && Objects.equals(getUpdatedAt(), that.getUpdatedAt());
   }
 
   @Override
@@ -183,11 +130,7 @@ public class Participant {
         getId(),
         getUserId(),
         getQueueId(),
-        audioStreamOn,
-        videoStreamOn,
-        screenStreamOn,
         getCreatedAt(),
-        getUpdatedAt(),
-        getHandRaisedAt());
+        getUpdatedAt());
   }
 }

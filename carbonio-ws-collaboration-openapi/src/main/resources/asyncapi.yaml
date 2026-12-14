@@ -57,8 +57,6 @@ components:
         - MeetingDeleted
         - MeetingParticipantJoined
         - MeetingParticipantLeft
-        - MeetingAudioStreamChanged
-        - MeetingMediaStreamChanged
         - MeetingStarted
         - MeetingStopped
         - MeetingDeclined
@@ -69,8 +67,6 @@ components:
         - MeetingWaitingParticipantRejected
         - MeetingRecordingStarted
         - MeetingRecordingStopped
-        - MeetingParticipantHandRaised
-        - MeetingParticipantHandRaisedList
         # Websocket connection Events
         - WebsocketConnected
         - MessageBrokerDisconnected
@@ -78,10 +74,6 @@ components:
         - Ping
         - Pong
       description: Type of event being published
-
-    MediaType:
-      type: string
-      enum: [ AUDIO, VIDEO, SCREEN ]
 
     MeetingParticipantLeftReason:
       type: string
@@ -110,8 +102,6 @@ components:
           meetingParticipantJoined: "#/components/schemas/MeetingParticipantJoined"
           meetingParticipantLeft: "#/components/schemas/MeetingParticipantLeft"
           meetingDeclined: "#/components/schemas/meetingDeclined"
-          meetingAudioStreamChanged: "#/components/schemas/MeetingAudioStreamChanged"
-          meetingMediaStreamChanged: "#/components/schemas/MeetingMediaStreamChanged"
           meetingStarted: "#/components/schemas/MeetingStarted"
           meetingStopped: "#/components/schemas/MeetingStopped"
           meetingParticipantClashed: "#/components/schemas/MeetingParticipantClashed"
@@ -121,8 +111,6 @@ components:
           meetingWaitingParticipantRejected: "#/components/schemas/MeetingWaitingParticipantRejected"
           meetingRecordingStarted: "#/components/schemas/MeetingRecordingStarted"
           meetingRecordingStopped: "#/components/schemas/MeetingRecordingStopped"
-          meetingParticipantHandRaised: "#/components/schemas/MeetingParticipantHandRaised"
-          meetingParticipantHandRaisedList: "#/components/schemas/MeetingParticipantHandRaisedList"
           websocketConnected: "#/components/schemas/WebsocketConnected"
           messageBrokerDisconnected: "#/components/schemas/MessageBrokerDisconnected"
           messageBrokerRestored: "#/components/schemas/MessageBrokerRestored"
@@ -385,49 +373,6 @@ components:
             - meetingId
             - userId
 
-    MeetingAudioStreamChanged:
-      allOf:
-        - $ref: "#/components/schemas/DomainEvent"
-        - type: object
-          properties:
-            meetingId:
-              type: string
-              format: uuid
-            userId:
-              type: string
-              format: uuid
-            moderatorId:
-              type: string
-              format: uuid
-              nullable: true
-            active:
-              type: boolean
-          required:
-            - meetingId
-            - userId
-            - active
-
-    MeetingMediaStreamChanged:
-      allOf:
-        - $ref: "#/components/schemas/DomainEvent"
-        - type: object
-          properties:
-            meetingId:
-              type: string
-              format: uuid
-            userId:
-              type: string
-              format: uuid
-            mediaType:
-              $ref: "#/components/schemas/MediaType"
-            active:
-              type: boolean
-          required:
-            - meetingId
-            - userId
-            - mediaType
-            - active
-
     MeetingStarted:
       allOf:
         - $ref: "#/components/schemas/DomainEvent"
@@ -554,50 +499,6 @@ components:
           required:
             - meetingId
             - userId
-
-    MeetingParticipantHandRaised:
-      allOf:
-        - $ref: "#/components/schemas/DomainEvent"
-        - type: object
-          properties:
-            meetingId:
-              type: string
-              format: uuid
-            userId:
-              type: string
-              format: uuid
-            moderatorId:
-              type: string
-              format: uuid
-              nullable: true
-            raised:
-              type: boolean
-              description: Whether hand is raised or lowered
-            handRaisedAt:
-              type: string
-              format: date-time
-              nullable: true
-          required:
-            - meetingId
-            - userId
-            - raised
-
-    MeetingParticipantHandRaisedList:
-      allOf:
-        - $ref: "#/components/schemas/DomainEvent"
-        - type: object
-          properties:
-            meetingId:
-              type: string
-              format: uuid
-            participants:
-              type: array
-              items:
-                type: string
-                format: uuid
-          required:
-            - meetingId
-            - participants
 
     # Websocket Events
     WebsocketConnected:

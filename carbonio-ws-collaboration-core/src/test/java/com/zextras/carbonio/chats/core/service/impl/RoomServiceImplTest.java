@@ -1160,8 +1160,6 @@ class RoomServiceImplTest {
           List.of(
               ParticipantBuilder.create(meeting, "session1User1Id")
                   .userId(user1Id)
-                  .audioStreamOn(true)
-                  .videoStreamOn(true)
                   .createdAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
                   .build(),
               ParticipantBuilder.create(meeting, "session1User3Id")

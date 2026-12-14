@@ -6,6 +6,8 @@ package com.zextras.carbonio.chats.core.infrastructure.videoserver;
 
 import jakarta.annotation.Nullable;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 // failures throw VideoServerUnreachableException (node not reached) or VideoServerException
@@ -28,6 +30,11 @@ public interface VideoServerClient {
   Optional<VideoServerParticipant> getParticipant(String room, String identity);
 
   void mutePublishedTrack(String room, String identity, String trackSid);
+
+  /** Attributes only, never permissions: a permission update revokes the participant's tokens. */
+  void updateParticipantAttributes(String room, String identity, Map<String, String> attributes);
+
+  void sendData(String room, List<String> destinationIdentities, String topic, byte[] data);
 
   boolean isHealthy();
 }
