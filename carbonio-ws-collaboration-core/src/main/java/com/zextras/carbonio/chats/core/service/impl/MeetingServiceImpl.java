@@ -136,6 +136,7 @@ public class MeetingServiceImpl implements MeetingService {
   public MeetingDto stopMeeting(UserPrincipal user, UUID meetingId) {
     Meeting meeting = validateMeeting(meetingId);
     OffsetDateTime startedAt = meeting.getStartedAt();
+    List<String> participantUserIds = participantUserIds(meeting);
 
     Meeting updatedMeeting = deactivateMeeting(user.getId(), meeting);
     List<String> extraReceivers = meetingStoppedExtraReceivers(meeting);
@@ -150,7 +151,7 @@ public class MeetingServiceImpl implements MeetingService {
                 cleanUpRoomMembers(room);
               });
     } finally {
-      videoServerService.stopMeeting(meeting.getId());
+      videoServerService.stopMeeting(meeting.getId(), participantUserIds);
     }
 
     return meetingMapper.ent2dto(updatedMeeting);
@@ -162,8 +163,9 @@ public class MeetingServiceImpl implements MeetingService {
     Room room =
         roomService.getRoomAndValidateUser(
             UUID.fromString(meeting.getRoomId()), currentUser, false);
+    List<String> participantUserIds = participantUserIds(meeting);
     eventDispatcher.sendToUserExchange(
-        meeting.getParticipants().stream().map(Participant::getUserId).distinct().toList(),
+        participantUserIds,
         MeetingDeclined.create()
             .meetingId(UUID.fromString(meeting.getId()))
             .userId(UUID.fromString(currentUser.getId()))
@@ -177,7 +179,7 @@ public class MeetingServiceImpl implements MeetingService {
       try {
         notifyMeetingStopped(updatedMeeting, room, List.of());
       } finally {
-        videoServerService.stopMeeting(meeting.getId());
+        videoServerService.stopMeeting(meeting.getId(), participantUserIds);
       }
     }
   }
@@ -206,6 +208,10 @@ public class MeetingServiceImpl implements MeetingService {
     videoServerService.startMeeting(meeting.getId());
     meeting.active(true).startedAt(OffsetDateTime.now(clock));
     return meetingRepository.update(meeting);
+  }
+
+  private static List<String> participantUserIds(Meeting meeting) {
+    return meeting.getParticipants().stream().map(Participant::getUserId).distinct().toList();
   }
 
   private Meeting deactivateMeeting(String userId, Meeting meeting) {
@@ -319,7 +325,7 @@ public class MeetingServiceImpl implements MeetingService {
   @Override
   public void deleteMeeting(String userId, Meeting meeting, Room room) {
     beforeMeetingStopped(userId, meeting);
-    videoServerService.stopMeeting(meeting.getId());
+    videoServerService.stopMeeting(meeting.getId(), participantUserIds(meeting));
     meetingRepository.delete(meeting);
     eventDispatcher.sendToUserExchange(
         room.getSubscriptions().stream().map(Subscription::getUserId).toList(),

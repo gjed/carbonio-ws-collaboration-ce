@@ -22,6 +22,9 @@ import jakarta.annotation.Nullable;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -63,7 +66,7 @@ public class VideoServerServiceImpl implements VideoServerService {
   }
 
   @Override
-  public void stopMeeting(String meetingId) {
+  public void stopMeeting(String meetingId, List<String> participantUserIds) {
     OffsetDateTime stoppedSession = activeSession(meetingId).orElse(null);
     Optional<VideoServerClient> client = clientOf(meetingId);
     afterMeetingStopped(meetingId);
@@ -71,7 +74,13 @@ public class VideoServerServiceImpl implements VideoServerService {
         node ->
             deferredCalls.schedule(
                 "Deletion of videoserver room " + meetingId,
-                () -> deleteRoomUnlessRestarted(meetingId, node, stoppedSession)));
+                () -> {
+                  try {
+                    deleteRoomUnlessRestarted(meetingId, node, stoppedSession);
+                  } finally {
+                    removeUnlessRejoined(participantUserIds, meetingId, node);
+                  }
+                }));
   }
 
   private void deleteRoomUnlessRestarted(
@@ -132,7 +141,6 @@ public class VideoServerServiceImpl implements VideoServerService {
 
   @Override
   public void kickMeetingParticipant(String userId, String meetingId) {
-    Instant revokeTokensIssuedBefore = Instant.now(clock);
     clientOf(meetingId)
         .ifPresent(
             client ->
@@ -140,21 +148,56 @@ public class VideoServerServiceImpl implements VideoServerService {
                     String.format(
                         "Removal of kicked participant %s from videoserver room %s",
                         userId, meetingId),
-                    () ->
-                        removeUnlessRejoined(
-                            userId, meetingId, client, revokeTokensIssuedBefore)));
+                    () -> removeUnlessRejoined(List.of(userId), meetingId, client)));
   }
 
   private void removeUnlessRejoined(
-      String userId, String meetingId, VideoServerClient client, Instant revokeTokensIssuedBefore) {
-    if (participantRepository.getById(meetingId, userId).isPresent()) {
-      ChatsLogger.info(
-          String.format(
-              "Kicked participant %s kept in videoserver room %s: they joined the meeting again",
-              userId, meetingId));
+      List<String> userIds, String meetingId, VideoServerClient meetingNode) {
+    List<String> formerParticipants = new ArrayList<>();
+    for (String userId : userIds) {
+      if (participantRepository.getById(meetingId, userId).isPresent()) {
+        ChatsLogger.info(
+            String.format(
+                "%s not removed from videoserver room %s, they joined the meeting again",
+                userId, meetingId));
+      } else {
+        formerParticipants.add(userId);
+      }
+    }
+    if (formerParticipants.isEmpty()) {
       return;
     }
-    client.removeParticipant(meetingId, userId, revokeTokensIssuedBefore);
+    Instant revokeTokensIssuedBefore = revocationCutoff();
+    revocationTargets(meetingNode)
+        .forEach(node -> removeFrom(node, meetingId, formerParticipants, revokeTokensIssuedBefore));
+  }
+
+  private Instant revocationCutoff() {
+    // LiveKit revokes nbf < cutoff in whole seconds: the next second also covers this one.
+    return Instant.ofEpochSecond(Instant.now(clock).getEpochSecond() + 1);
+  }
+
+  private void removeFrom(
+      VideoServerClient node,
+      String meetingId,
+      List<String> userIds,
+      Instant revokeTokensIssuedBefore) {
+    for (String userId : userIds) {
+      try {
+        node.removeParticipant(meetingId, userId, revokeTokensIssuedBefore);
+      } catch (VideoServerUnreachableException e) {
+        ChatsLogger.warn(
+            String.format(
+                "Tokens for videoserver room %s not revoked, the videoserver is unreachable: %s",
+                meetingId, e.getDebugInfo()));
+        return;
+      } catch (VideoServerException e) {
+        ChatsLogger.warn(
+            String.format(
+                "Removal of %s from videoserver room %s with their tokens failed: %s",
+                userId, meetingId, e.getDebugInfo()));
+      }
+    }
   }
 
   @Override
@@ -199,6 +242,11 @@ public class VideoServerServiceImpl implements VideoServerService {
 
   protected VideoServerClient clientForNewMeeting(String meetingId) {
     return videoServerClient;
+  }
+
+  /** Every node that accepts the meeting's tokens, the one serving the meeting first. */
+  protected Collection<VideoServerClient> revocationTargets(VideoServerClient meetingNode) {
+    return List.of(meetingNode);
   }
 
   /** Called when a meeting starts, after its room is open on the chosen node. */

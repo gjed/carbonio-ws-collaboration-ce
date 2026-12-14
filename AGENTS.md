@@ -25,7 +25,10 @@
   (424), because it was stopped meanwhile.
 - Kick and meeting stop send their WSC event first. The LiveKit `RemoveParticipant`/`DeleteRoom` runs
   `DeferredVideoServerCalls.GRACE` (1.5 s) later, on the node captured at action time, and is skipped if the user
-  joined again or the meeting restarted on that node. ITs wait for it with
+  joined again or the meeting restarted on that node. A stop also removes every participant of the stopped meeting
+  who has not joined it again, after the `DeleteRoom`. Each removal revokes the user's tokens issued up to the end
+  of the second it runs in, not up to the action time (a client still connected during the grace can get a
+  refreshed token from LiveKit), on every node of `revocationTargets`. ITs wait for it with
   `DrainableDeferredVideoServerCalls.awaitIdle()`; `VideoServerExtension` drains it after every test.
 
 ## Framework

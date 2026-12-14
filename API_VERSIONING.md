@@ -29,7 +29,9 @@ meeting media.
 - **API**: POST `/meetings/{meetingId}/kick` and `/meetings/{meetingId}/stop` (and the other ways a
   meeting stops) send their event first and remove the participant or close the media room on the
   videoserver about 1.5 seconds later, so the client can leave on its own. A failure of that removal
-  is logged and no longer turns the response into `424 Failed Dependency`.
+  is logged and no longer turns the response into `424 Failed Dependency`. Stopping a meeting also
+  revokes the videoserver tokens of everyone who was in it, unless they joined it again: a client
+  must ask `GET /meetings/{meetingId}/media/connection` for a new token after a restart.
 - **WebSocket (outbound)**: Removed `MeetingAudioAnswered`, `MeetingSdpOffered`,
   `MeetingSdpAnswered`, `MeetingParticipantTalking`, `MeetingParticipantSubscribed` and
   `MeetingParticipantUplinkStatusChanged`: the videoserver provides these to the client.

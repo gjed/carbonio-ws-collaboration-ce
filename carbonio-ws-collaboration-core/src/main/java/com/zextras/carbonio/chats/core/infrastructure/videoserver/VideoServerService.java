@@ -5,12 +5,13 @@
 package com.zextras.carbonio.chats.core.infrastructure.videoserver;
 
 import com.zextras.carbonio.chats.core.infrastructure.HealthIndicator;
+import java.util.List;
 
 public interface VideoServerService extends HealthIndicator {
 
   void startMeeting(String meetingId);
 
-  void stopMeeting(String meetingId);
+  void stopMeeting(String meetingId, List<String> participantUserIds);
 
   VideoServerConnection getConnection(String userId, String meetingId);
 

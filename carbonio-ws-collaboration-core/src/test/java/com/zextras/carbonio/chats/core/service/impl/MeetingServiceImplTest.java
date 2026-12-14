@@ -261,7 +261,7 @@ class MeetingServiceImplTest {
       verify(meetingRepository, times(1)).getById(meetingId.toString());
       verify(meetingRepository, times(1)).update(updatedMeeting);
       verify(videoServerService, times(1)).startMeeting(meetingId.toString());
-      verify(videoServerService, times(0)).stopMeeting(meetingId.toString());
+      verify(videoServerService, times(0)).stopMeeting(eq(meetingId.toString()), any());
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString()),
@@ -404,7 +404,11 @@ class MeetingServiceImplTest {
               .meetingType(MeetingType.PERMANENT)
               .id(meetingId.toString())
               .startedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-              .active(true);
+              .active(true)
+              .participants(
+                  List.of(
+                      Participant.create().userId(user1Id.toString()),
+                      Participant.create().userId(user2Id.toString())));
       Meeting updatedMeeting =
           Meeting.create()
               .roomId(roomId.toString())
@@ -434,7 +438,8 @@ class MeetingServiceImplTest {
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString()),
               MeetingStopped.create().meetingId(meetingId));
-      stop.verify(videoServerService, times(1)).stopMeeting(meetingId.toString());
+      stop.verify(videoServerService, times(1))
+          .stopMeeting(meetingId.toString(), List.of(user1Id.toString(), user2Id.toString()));
       verifyNoMoreInteractions(
           participantService, videoServerService, membersService, meetingRepository);
     }
@@ -452,7 +457,8 @@ class MeetingServiceImplTest {
               .meetingType(MeetingType.SCHEDULED)
               .id(meetingId.toString())
               .startedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-              .active(true);
+              .active(true)
+              .participants(List.of(Participant.create().userId(user2Id.toString())));
       Meeting updatedMeeting =
           Meeting.create()
               .roomId(roomId.toString())
@@ -478,7 +484,8 @@ class MeetingServiceImplTest {
       verify(meetingRepository, times(1)).update(updatedMeeting);
       verify(participantService, times(1)).clear(meetingId);
       verify(videoServerService, times(0)).startMeeting(meetingId.toString());
-      verify(videoServerService, times(1)).stopMeeting(meetingId.toString());
+      verify(videoServerService, times(1))
+          .stopMeeting(meetingId.toString(), List.of(user2Id.toString()));
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString(), user3Id.toString()),
@@ -503,7 +510,8 @@ class MeetingServiceImplTest {
               .meetingType(MeetingType.PERMANENT)
               .id(meetingId.toString())
               .startedAt(startedAt)
-              .active(true);
+              .active(true)
+              .participants(List.of(Participant.create().userId(user1Id.toString())));
       Meeting updatedMeeting =
           Meeting.create()
               .roomId(roomId.toString())
@@ -527,7 +535,8 @@ class MeetingServiceImplTest {
       meetingService.stopMeeting(currentUser, meetingId);
 
       verify(meetingRepository, times(1)).update(updatedMeeting);
-      verify(videoServerService, times(1)).stopMeeting(meetingId.toString());
+      verify(videoServerService, times(1))
+          .stopMeeting(meetingId.toString(), List.of(user1Id.toString()));
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString()),
@@ -549,7 +558,8 @@ class MeetingServiceImplTest {
               .name("test")
               .meetingType(MeetingType.PERMANENT)
               .id(meetingId.toString())
-              .active(false);
+              .active(false)
+              .participants(List.of());
       when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
       when(meetingRepository.update(meeting)).thenReturn(meeting);
       Room room =
@@ -566,7 +576,7 @@ class MeetingServiceImplTest {
       MeetingDto meetingDto = meetingService.stopMeeting(currentUser, meetingId);
 
       assertEquals(meetingId, meetingDto.getId());
-      verify(videoServerService, times(1)).stopMeeting(meetingId.toString());
+      verify(videoServerService, times(1)).stopMeeting(meetingId.toString(), List.of());
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString()),
@@ -630,11 +640,14 @@ class MeetingServiceImplTest {
           inOrder(participantService, meetingRepository, eventDispatcher, videoServerService);
       decline.verify(participantService, times(1)).clear(meetingId);
       decline.verify(meetingRepository, times(1)).update(meeting);
-      decline.verify(eventDispatcher, times(1))
+      decline
+          .verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString()),
               MeetingStopped.create().meetingId(meetingId));
-      decline.verify(videoServerService, times(1)).stopMeeting(meetingId.toString());
+      decline
+          .verify(videoServerService, times(1))
+          .stopMeeting(meetingId.toString(), List.of(user1Id.toString()));
       assertFalse(meeting.getActive());
       verifyNoMoreInteractions(videoServerService);
     }
@@ -1007,7 +1020,10 @@ class MeetingServiceImplTest {
       verify(meetingRepository, times(1)).delete(meeting1);
       verify(roomService, times(1))
           .getRoomAndValidateUser(room1Id, UserPrincipal.create(user1Id), false);
-      verify(videoServerService, times(1)).stopMeeting(meeting1Id.toString());
+      verify(videoServerService, times(1))
+          .stopMeeting(
+              meeting1Id.toString(),
+              List.of(user1Id.toString(), user2Id.toString(), user3Id.toString()));
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString(), user3Id.toString()),
