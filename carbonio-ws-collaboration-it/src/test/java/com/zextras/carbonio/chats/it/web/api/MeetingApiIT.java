@@ -42,7 +42,10 @@ import com.zextras.carbonio.chats.model.NewMeetingDataDto;
 import com.zextras.carbonio.chats.model.ParticipantDto;
 import com.zextras.carbonio.chats.model.RoomTypeDto;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
@@ -54,6 +57,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockserver.model.HttpRequest;
 import org.mockserver.verify.VerificationTimes;
 
 @ApiIntegrationTest
@@ -66,6 +70,7 @@ class MeetingApiIT {
   private final IntegrationTestUtils integrationTestUtils;
   private final VideoServerMockServer videoServerMockServer;
   private final DrainableDeferredVideoServerCalls deferredVideoServerCalls;
+  private final Clock clock;
 
   public MeetingApiIT(
       MeetingsApi meetingsApi,
@@ -75,7 +80,8 @@ class MeetingApiIT {
       ObjectMapper objectMapper,
       IntegrationTestUtils integrationTestUtils,
       VideoServerMockServer videoServerMockServer,
-      DrainableDeferredVideoServerCalls deferredVideoServerCalls) {
+      DrainableDeferredVideoServerCalls deferredVideoServerCalls,
+      Clock clock) {
     this.dispatcher = dispatcher;
     this.participantRepository = participantRepository;
     this.meetingTestUtils = meetingTestUtils;
@@ -83,6 +89,7 @@ class MeetingApiIT {
     this.integrationTestUtils = integrationTestUtils;
     this.videoServerMockServer = videoServerMockServer;
     this.deferredVideoServerCalls = deferredVideoServerCalls;
+    this.clock = clock;
     this.dispatcher.getRegistry().addSingletonResource(meetingsApi);
   }
 
@@ -120,6 +127,19 @@ class MeetingApiIT {
   private void verifyDeleteRoom(UUID meetingId, VerificationTimes times) {
     verifyRoomService(
         VideoServerMockServer.DELETE_ROOM, String.format("{\"room\":\"%s\"}", meetingId), times);
+  }
+
+  private List<Long> revokeTokenTimestamps(UUID meetingId) throws Exception {
+    List<Long> timestamps = new ArrayList<>();
+    for (HttpRequest request :
+        videoServerMockServer.retrieveRoomServiceRequests(
+            VideoServerMockServer.REMOVE_PARTICIPANT)) {
+      JsonNode body = objectMapper.readTree(request.getBodyAsString());
+      if (meetingId.toString().equals(body.get("room").asText())) {
+        timestamps.add(body.get("revoke_token_ts").asLong());
+      }
+    }
+    return timestamps;
   }
 
   private static UUID user1Id;
@@ -365,9 +385,11 @@ class MeetingApiIT {
                       .audioStreamOn(false)
                       .videoStreamOn(false)),
               true);
+      Instant stoppedAt = clock.instant();
       MockHttpResponse response = dispatcher.post(url(meeting1Id), user1Token);
       assertEquals(200, response.getStatus());
       verifyDeleteRoom(meeting1Id, VerificationTimes.exactly(0));
+      verifyNoRoomService(VideoServerMockServer.REMOVE_PARTICIPANT);
       MeetingDto meeting =
           objectMapper.readValue(response.getContentAsString(), new TypeReference<>() {});
       assertEquals(meeting1Id, meeting.getId());
@@ -375,6 +397,15 @@ class MeetingApiIT {
       assertEquals(0, meeting.getParticipants().size());
       deferredVideoServerCalls.awaitIdle();
       verifyDeleteRoom(meeting1Id, VerificationTimes.once());
+      verifyRemoveParticipant(meeting1Id, user1Id);
+      verifyRemoveParticipant(meeting1Id, user2Id);
+      verifyRemoveParticipant(meeting1Id, user3Id);
+      videoServerMockServer.verify(
+          videoServerMockServer.roomServiceRequest(VideoServerMockServer.DELETE_ROOM),
+          videoServerMockServer.roomServiceRequest(VideoServerMockServer.REMOVE_PARTICIPANT));
+      assertTrue(
+          revokeTokenTimestamps(meeting1Id).stream()
+              .allMatch(ts -> ts > stoppedAt.getEpochSecond()));
     }
 
     @Test
@@ -408,6 +439,51 @@ class MeetingApiIT {
           String.format("{\"name\":\"%s\"}", meeting1Id),
           VerificationTimes.once());
       verifyDeleteRoom(meeting1Id, VerificationTimes.exactly(0));
+    }
+
+    @Test
+    @DisplayName(
+        "A participant who joins the restarted meeting within the grace keeps the videoserver"
+            + " connection, the other participants of the stopped meeting are removed with their"
+            + " tokens")
+    void stopMeeting_testOkRestartedWithinTheGraceRemovesWhoDidNotJoinAgain() throws Exception {
+      integrationTestUtils.generateAndSaveRoom(
+          Room.create()
+              .id(room1Id.toString())
+              .type(RoomTypeDto.GROUP)
+              .name("room1")
+              .description("Room one"),
+          List.of(
+              RoomMemberField.create().id(user1Id).owner(true),
+              RoomMemberField.create().id(user2Id)));
+      UUID meeting1Id =
+          meetingTestUtils.generateAndSaveMeeting(
+              room1Id,
+              MeetingType.PERMANENT,
+              List.of(
+                  ParticipantBuilder.create(user1Id, user1Queue),
+                  ParticipantBuilder.create(user2Id, user2Queue)),
+              true);
+
+      assertEquals(200, dispatcher.post(url(meeting1Id), user1Token).getStatus());
+      assertEquals(
+          200,
+          dispatcher.post(String.format("/meetings/%s/start", meeting1Id), user1Token).getStatus());
+      assertEquals(
+          200,
+          dispatcher
+              .post(
+                  String.format("/meetings/%s/join", meeting1Id),
+                  objectMapper.writeValueAsString(
+                      JoinSettingsDto.create().audioStreamEnabled(false).videoStreamEnabled(false)),
+                  Map.of("queue-id", user2Queue),
+                  user2Token)
+              .getStatus());
+      deferredVideoServerCalls.awaitIdle();
+
+      verifyDeleteRoom(meeting1Id, VerificationTimes.exactly(0));
+      verifyNoRemoveParticipant(meeting1Id, user2Id);
+      verifyRemoveParticipant(meeting1Id, user1Id);
     }
 
     @Test
