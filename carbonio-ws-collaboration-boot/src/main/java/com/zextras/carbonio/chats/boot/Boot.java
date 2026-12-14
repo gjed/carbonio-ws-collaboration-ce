@@ -11,6 +11,7 @@ import com.zextras.carbonio.chats.core.config.ConfigName;
 import com.zextras.carbonio.chats.core.config.ServerConfiguration;
 import com.zextras.carbonio.chats.core.exception.InternalErrorException;
 import com.zextras.carbonio.chats.core.infrastructure.authentication.AuthenticationService;
+import com.zextras.carbonio.chats.core.infrastructure.videoserver.DeferredVideoServerCalls;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerHealthProbe;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
 import com.zextras.carbonio.chats.core.service.impl.StaleParticipantCleanupJob;
@@ -48,6 +49,7 @@ public class Boot {
   private final EventListener eventListener;
   private final VideoServerHealthProbe videoServerHealthProbe;
   private final StaleParticipantCleanupJob staleParticipantCleanupJob;
+  private final DeferredVideoServerCalls deferredVideoServerCalls;
   private final AppConfig appConfig;
 
   @Inject
@@ -61,6 +63,7 @@ public class Boot {
       EventListener eventListener,
       VideoServerHealthProbe videoServerHealthProbe,
       StaleParticipantCleanupJob staleParticipantCleanupJob,
+      DeferredVideoServerCalls deferredVideoServerCalls,
       AppConfig appConfig) {
     this.serverConfiguration = serverConfiguration;
     this.resteasyListener = resteasyListener;
@@ -71,6 +74,7 @@ public class Boot {
     this.eventListener = eventListener;
     this.videoServerHealthProbe = videoServerHealthProbe;
     this.staleParticipantCleanupJob = staleParticipantCleanupJob;
+    this.deferredVideoServerCalls = deferredVideoServerCalls;
     this.appConfig = appConfig;
   }
 
@@ -128,6 +132,7 @@ public class Boot {
             new Thread(
                 () -> {
                   try {
+                    deferredVideoServerCalls.flush(DeferredVideoServerCalls.SHUTDOWN_BUDGET);
                     hikariDataSource.close();
                     ChatsLogger.info("Shutting down server...");
                     server.stop();
