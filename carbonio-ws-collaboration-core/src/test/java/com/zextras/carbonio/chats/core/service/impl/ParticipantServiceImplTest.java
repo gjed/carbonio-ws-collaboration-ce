@@ -1399,7 +1399,9 @@ class ParticipantServiceImplTest {
     }
 
     @Test
-    @DisplayName("If the videoserver cannot mute another user, the flag and the event are kept")
+    @DisplayName(
+        "If the videoserver cannot mute another user, neither the flag nor the event is applied and"
+            + " the error is returned")
     void disableAudioStream_testErrorVideoServerMuteFails() {
       UserPrincipal currentUser = UserPrincipal.create(user1Id).queueId(user1Queue1);
       when(meetingService.getMeetingEntity(permanentMeetingId))
