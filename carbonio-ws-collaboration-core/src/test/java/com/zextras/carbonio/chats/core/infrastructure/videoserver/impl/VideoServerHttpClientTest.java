@@ -185,8 +185,7 @@ class VideoServerHttpClientTest {
       client().removeParticipant(ROOM, "carbonio-recorder", null);
 
       assertEquals(
-          objectMapper.readTree(
-              "{\"room\":\"" + ROOM + "\",\"identity\":\"carbonio-recorder\"}"),
+          objectMapper.readTree("{\"room\":\"" + ROOM + "\",\"identity\":\"carbonio-recorder\"}"),
           body(only()));
     }
 
@@ -242,8 +241,7 @@ class VideoServerHttpClientTest {
       Recorded request = only();
       assertEquals("/twirp/livekit.RoomService/UpdateRoomMetadata", request.path());
       assertEquals(ROOM, body(request).get("room").asText());
-      assertEquals(
-          "{\"recording\":{\"session\":\"s1\"}}", body(request).get("metadata").asText());
+      assertEquals("{\"recording\":{\"session\":\"s1\"}}", body(request).get("metadata").asText());
       assertEquals(
           objectMapper.readTree("{\"room\":\"" + ROOM + "\",\"roomAdmin\":true}"),
           claims(request).get("video"));
@@ -266,7 +264,8 @@ class VideoServerHttpClientTest {
       routed.createRoom(ROOM);
       routed.isHealthy();
 
-      assertEquals(List.of("service_id=node-1", "service_id=node-1"),
+      assertEquals(
+          List.of("service_id=node-1", "service_id=node-1"),
           requests.stream().map(Recorded::query).toList());
     }
   }
@@ -328,7 +327,8 @@ class VideoServerHttpClientTest {
     void rejectedRevocationTime_removesWithTheVideoServerCutoff() throws IOException {
       reply(
           400,
-          "{\"code\":\"invalid_argument\",\"msg\":\"revoke_token_ts must be within 60 seconds of current time\"}");
+          "{\"code\":\"invalid_argument\",\"msg\":\"revoke_token_ts must be within 60 seconds of"
+              + " current time\"}");
 
       client().removeParticipant(ROOM, USER, NOW);
 
@@ -352,7 +352,8 @@ class VideoServerHttpClientTest {
       reply(403, "{\"code\":\"permission_denied\",\"msg\":\"no permissions to access the room\"}");
 
       VideoServerException error =
-          assertThrows(VideoServerException.class, () -> client().removeParticipant(ROOM, USER, NOW));
+          assertThrows(
+              VideoServerException.class, () -> client().removeParticipant(ROOM, USER, NOW));
       assertFalse(error instanceof VideoServerUnreachableException);
     }
 

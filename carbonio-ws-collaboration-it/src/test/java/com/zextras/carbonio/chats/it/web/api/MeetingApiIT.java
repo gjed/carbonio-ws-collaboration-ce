@@ -428,9 +428,7 @@ class MeetingApiIT {
       assertEquals(200, dispatcher.post(url(meeting1Id), user1Token).getStatus());
       assertEquals(
           200,
-          dispatcher
-              .post(String.format("/meetings/%s/start", meeting1Id), user1Token)
-              .getStatus());
+          dispatcher.post(String.format("/meetings/%s/start", meeting1Id), user1Token).getStatus());
       deferredVideoServerCalls.awaitIdle();
 
       assertTrue(meetingTestUtils.getMeetingById(meeting1Id).orElseThrow().getActive());
@@ -945,7 +943,6 @@ class MeetingApiIT {
                       .audioStreamOn(false)
                       .videoStreamOn(false)));
 
-
       MockHttpResponse response = dispatcher.delete(url(meetingId), user1Token);
 
       assertEquals(204, response.getStatus());
@@ -1167,8 +1164,7 @@ class MeetingApiIT {
               user1Token);
 
       assertEquals(424, response.getStatus());
-      assertTrue(
-          meetingTestUtils.getParticipant(meetingId, user1Id.toString()).isEmpty());
+      assertTrue(meetingTestUtils.getParticipant(meetingId, user1Id.toString()).isEmpty());
     }
 
     @Test
@@ -2954,9 +2950,7 @@ class MeetingApiIT {
 
     private void verifyCreateRoom(UUID meetingId, VerificationTimes times) {
       verifyRoomService(
-          VideoServerMockServer.CREATE_ROOM,
-          String.format("{\"name\":\"%s\"}", meetingId),
-          times);
+          VideoServerMockServer.CREATE_ROOM, String.format("{\"name\":\"%s\"}", meetingId), times);
     }
 
     @Test
@@ -3016,8 +3010,7 @@ class MeetingApiIT {
     @DisplayName(
         "The videoserver availability is checked before the meeting, so an unknown meeting returns"
             + " a status code 424 when no videoserver is available")
-    void getMediaConnection_testErrorVideoServerNotAvailableBeforeMeetingLookup()
-        throws Exception {
+    void getMediaConnection_testErrorVideoServerNotAvailableBeforeMeetingLookup() throws Exception {
       meetingTestUtils.closeVideoServerAvailability();
 
       MockHttpResponse response = dispatcher.get(url(UUID.randomUUID()), user1Token);

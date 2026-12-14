@@ -263,8 +263,7 @@ public class VideoServerServiceImpl implements VideoServerService {
   }
 
   private VideoServerClient openRoom(String meetingId) {
-    VideoServerClient client =
-        clientOf(meetingId).orElseGet(() -> clientForNewMeeting(meetingId));
+    VideoServerClient client = clientOf(meetingId).orElseGet(() -> clientForNewMeeting(meetingId));
     client.createRoom(meetingId);
     afterMeetingStarted(meetingId, client);
     return client;

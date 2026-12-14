@@ -110,8 +110,7 @@ public class VideoServerMockServer extends ClientAndServer implements CloseableR
     HttpRequest request = getIsAliveRequest();
     clear(request, ClearType.EXPECTATIONS);
     when(request)
-        .respond(
-            response().withStatusCode(success ? 200 : 500).withBody(success ? "OK" : "error"));
+        .respond(response().withStatusCode(success ? 200 : 500).withBody(success ? "OK" : "error"));
   }
 
   @Override

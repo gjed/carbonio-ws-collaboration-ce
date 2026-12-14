@@ -49,7 +49,8 @@ public class LiveKitAccessTokens {
   public LiveKitApiKey apiKey() {
     return videoServerConfig
         .getApiKey()
-        .flatMap(key -> videoServerConfig.getApiSecret().map(secret -> new LiveKitApiKey(key, secret)))
+        .flatMap(
+            key -> videoServerConfig.getApiSecret().map(secret -> new LiveKitApiKey(key, secret)))
         .orElseThrow(
             () -> new VideoServerException("The videoserver API key pair is not configured"));
   }

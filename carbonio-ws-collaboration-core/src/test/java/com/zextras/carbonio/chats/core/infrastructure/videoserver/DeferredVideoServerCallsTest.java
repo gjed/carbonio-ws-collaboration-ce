@@ -180,8 +180,7 @@ class DeferredVideoServerCallsTest {
     deferredCalls.schedule("First call", first::incrementAndGet);
     deferredCalls.schedule("Second call", second::incrementAndGet);
     ArgumentCaptor<Runnable> tasks = ArgumentCaptor.forClass(Runnable.class);
-    verify(scheduler, times(2))
-        .schedule(tasks.capture(), eq(1500L), eq(TimeUnit.MILLISECONDS));
+    verify(scheduler, times(2)).schedule(tasks.capture(), eq(1500L), eq(TimeUnit.MILLISECONDS));
     tasks.getAllValues().getFirst().run();
 
     deferredCalls.flush(Duration.ofSeconds(1));
@@ -214,8 +213,7 @@ class DeferredVideoServerCallsTest {
     ILoggingEvent last = logs.list.getLast();
     assertEquals(Level.WARN, last.getLevel());
     assertEquals(
-        "1 deferred videoserver calls not done before shutting down",
-        last.getFormattedMessage());
+        "1 deferred videoserver calls not done before shutting down", last.getFormattedMessage());
   }
 
   @Test

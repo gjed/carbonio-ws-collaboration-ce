@@ -6,7 +6,6 @@ package com.zextras.carbonio.chats.core.service.impl;
 
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
-import com.zextras.carbonio.async.model.DomainEvent;
 import com.zextras.carbonio.async.model.EventType;
 import com.zextras.carbonio.async.model.MediaType;
 import com.zextras.carbonio.async.model.MeetingAudioStreamChanged;
@@ -40,7 +39,6 @@ import com.zextras.carbonio.chats.model.HandStatusDto;
 import com.zextras.carbonio.chats.model.JoinSettingsDto;
 import com.zextras.carbonio.chats.model.MediaStreamSettingsDto;
 import com.zextras.carbonio.chats.model.RoomTypeDto;
-import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import java.time.Duration;
@@ -188,7 +186,8 @@ public class ParticipantServiceImpl implements ParticipantService {
   private void addMeetingParticipant(
       Meeting meeting, JoinSettingsDto joinSettingsDto, UserPrincipal currentUser, Room room) {
     if (!Boolean.TRUE.equals(meeting.getActive())) {
-      throw new VideoServerException("No videoserver meeting found for the meeting " + meeting.getId());
+      throw new VideoServerException(
+          "No videoserver meeting found for the meeting " + meeting.getId());
     }
     eventDispatcher.sendToUserExchange(
         room.getSubscriptions().stream().map(Subscription::getUserId).toList(),

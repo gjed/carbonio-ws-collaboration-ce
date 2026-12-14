@@ -11,7 +11,9 @@ public record VideoServerParticipant(String identity, List<Track> tracks) {
   public static final String MICROPHONE = "MICROPHONE";
 
   public List<Track> unmutedMicrophones() {
-    return tracks.stream().filter(track -> MICROPHONE.equals(track.source()) && !track.muted()).toList();
+    return tracks.stream()
+        .filter(track -> MICROPHONE.equals(track.source()) && !track.muted())
+        .toList();
   }
 
   public record Track(String sid, String source, boolean muted) {}

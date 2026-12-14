@@ -35,8 +35,7 @@ public class VideoServerHealthProbe {
   }
 
   public void start() {
-    scheduler.scheduleWithFixedDelay(
-        this::probe, 0, INTERVAL.toMillis(), TimeUnit.MILLISECONDS);
+    scheduler.scheduleWithFixedDelay(this::probe, 0, INTERVAL.toMillis(), TimeUnit.MILLISECONDS);
     ChatsLogger.info("Video server health probe scheduled every " + INTERVAL.toSeconds() + "s");
   }
 

@@ -1653,8 +1653,7 @@ public class RoomsApiIT {
       deferredVideoServerCalls.awaitIdle();
       videoServerMockServer.verify(
           videoServerMockServer.roomServiceRequest(
-              VideoServerMockServer.DELETE_ROOM,
-              String.format("{\"room\":\"%s\"}", meetingId)),
+              VideoServerMockServer.DELETE_ROOM, String.format("{\"room\":\"%s\"}", meetingId)),
           VerificationTimes.once());
     }
 
@@ -2994,8 +2993,7 @@ public class RoomsApiIT {
       deferredVideoServerCalls.awaitIdle();
       videoServerMockServer.verify(
           videoServerMockServer.roomServiceRequest(
-              VideoServerMockServer.DELETE_ROOM,
-              String.format("{\"room\":\"%s\"}", meetingId)),
+              VideoServerMockServer.DELETE_ROOM, String.format("{\"room\":\"%s\"}", meetingId)),
           VerificationTimes.once());
     }
 

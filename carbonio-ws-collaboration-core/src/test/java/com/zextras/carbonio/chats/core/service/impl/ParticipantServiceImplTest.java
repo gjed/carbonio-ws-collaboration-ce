@@ -7,12 +7,9 @@ package com.zextras.carbonio.chats.core.service.impl;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -23,7 +20,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-import com.zextras.carbonio.async.model.DomainEvent;
 import com.zextras.carbonio.async.model.MediaType;
 import com.zextras.carbonio.async.model.MeetingAudioStreamChanged;
 import com.zextras.carbonio.async.model.MeetingMediaStreamChanged;
@@ -69,7 +65,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
 @UnitTest
@@ -1606,10 +1601,7 @@ class ParticipantServiceImplTest {
               () ->
                   participantService.updateMediaStream(
                       permanentMeetingId,
-                      MediaStreamSettingsDto.create()
-                          .type(TypeEnum.SCREEN)
-                          .enabled(true)
-                          ,
+                      MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true),
                       UserPrincipal.create(user3Id).queueId(user3Queue1)));
 
       assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
@@ -1635,10 +1627,7 @@ class ParticipantServiceImplTest {
               () ->
                   participantService.updateMediaStream(
                       permanentMeetingId,
-                      MediaStreamSettingsDto.create()
-                          .type(TypeEnum.SCREEN)
-                          .enabled(true)
-                          ,
+                      MediaStreamSettingsDto.create().type(TypeEnum.SCREEN).enabled(true),
                       UserPrincipal.create(user3Id).queueId(user3Queue1)));
 
       assertEquals(Status.NOT_FOUND.getStatusCode(), exception.getHttpStatusCode());
@@ -2304,7 +2293,8 @@ class ParticipantServiceImplTest {
     }
 
     @Test
-    @DisplayName("If the videoserver cannot open the room, it throws a 'failed dependency' exception")
+    @DisplayName(
+        "If the videoserver cannot open the room, it throws a 'failed dependency' exception")
     void getMediaConnection_testErrorVideoServer() {
       when(meetingService.getMeetingEntity(permanentMeetingId))
           .thenReturn(Optional.of(permanentMeeting));
