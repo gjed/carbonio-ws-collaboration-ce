@@ -78,8 +78,7 @@ public class ParticipantServiceImpl implements ParticipantService {
     return meeting.getParticipants().stream()
         .filter(participant -> participant.getUserId().equals(currentUser.getId()))
         .findFirst()
-        .map(
-            participant -> handleExistingParticipant(meeting, currentUser, room, participant))
+        .map(participant -> handleExistingParticipant(meeting, currentUser, room, participant))
         .orElseGet(() -> handleNewParticipant(meeting, currentUser, room));
   }
 

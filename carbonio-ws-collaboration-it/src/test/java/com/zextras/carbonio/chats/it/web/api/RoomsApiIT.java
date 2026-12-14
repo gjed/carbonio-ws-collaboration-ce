@@ -1598,9 +1598,7 @@ public class RoomsApiIT {
                   RoomMemberField.create().id(user3Id)));
       UUID meetingId =
           meetingTestUtils.generateAndSaveMeeting(
-              roomId,
-              List.of(
-                  ParticipantBuilder.create(user1Id, "user3Queue")));
+              roomId, List.of(ParticipantBuilder.create(user1Id, "user3Queue")));
       integrationTestUtils.updateRoom(room.meetingId(meetingId.toString()));
       mongooseImMockServer.mockRemoveRoomMember(roomId.toString(), user1Id.toString(), true);
       mongooseImMockServer.mockRemoveRoomMember(roomId.toString(), user2Id.toString(), true);
@@ -1631,9 +1629,7 @@ public class RoomsApiIT {
                   RoomMemberField.create().id(user3Id)));
       UUID meetingId =
           meetingTestUtils.generateAndSaveMeeting(
-              roomId,
-              List.of(
-                  ParticipantBuilder.create(user1Id, "user3Queue")));
+              roomId, List.of(ParticipantBuilder.create(user1Id, "user3Queue")));
       integrationTestUtils.updateRoom(room.meetingId(meetingId.toString()));
       mongooseImMockServer.mockRemoveRoomMember(roomId.toString(), user1Id.toString(), true);
       mongooseImMockServer.mockRemoveRoomMember(roomId.toString(), user2Id.toString(), true);

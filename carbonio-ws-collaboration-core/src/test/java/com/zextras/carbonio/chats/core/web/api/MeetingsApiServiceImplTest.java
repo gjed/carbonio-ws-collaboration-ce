@@ -140,8 +140,7 @@ class MeetingsApiServiceImplTest {
     when(participantService.insertMeetingParticipant(meetingId, user1))
         .thenReturn(JoinStatus.ACCEPTED);
 
-    Response response =
-        meetingsApiService.joinMeeting(meetingId, securityContext);
+    Response response = meetingsApiService.joinMeeting(meetingId, securityContext);
 
     assertEquals(Status.OK.getStatusCode(), response.getStatus());
   }
@@ -162,8 +161,7 @@ class MeetingsApiServiceImplTest {
     when(securityContext.getUserPrincipal()).thenReturn(user1);
 
     assertThrows(
-        ForbiddenException.class,
-        () -> meetingsApiService.joinMeeting(meetingId, securityContext));
+        ForbiddenException.class, () -> meetingsApiService.joinMeeting(meetingId, securityContext));
   }
 
   @Test

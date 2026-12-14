@@ -126,11 +126,6 @@ public class Participant {
 
   @Override
   public int hashCode() {
-    return Objects.hash(
-        getId(),
-        getUserId(),
-        getQueueId(),
-        getCreatedAt(),
-        getUpdatedAt());
+    return Objects.hash(getId(), getUserId(), getQueueId(), getCreatedAt(), getUpdatedAt());
   }
 }

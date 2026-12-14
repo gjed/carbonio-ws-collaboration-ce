@@ -661,7 +661,8 @@ class VideoServerServiceImplTest {
 
         service.setHandRaised(USER, MEETING, false, null);
 
-        verify(meetingNode).updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+        verify(meetingNode)
+            .updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
       }
 
       @Test
@@ -670,7 +671,8 @@ class VideoServerServiceImplTest {
 
         service.setHandRaised(USER, MEETING, false, null);
 
-        verify(meetingNode).updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+        verify(meetingNode)
+            .updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
         verify(meetingNode, never()).sendData(any(), any(), any(), any());
       }
 
@@ -725,7 +727,8 @@ class VideoServerServiceImplTest {
             .sendData(any(), any(), any(), any());
 
         assertDoesNotThrow(() -> service.setHandRaised(USER, MEETING, false, OTHER_USER));
-        verify(meetingNode).updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
+        verify(meetingNode)
+            .updateParticipantAttributes(MEETING, USER, Map.of("hand_raised_at", ""));
       }
 
       @Test
@@ -763,7 +766,8 @@ class VideoServerServiceImplTest {
       void meetingWithoutANode_isAVideoServerFailure() {
         nodeOfTheMeeting = Optional.empty();
 
-        assertThrows(VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true, null));
+        assertThrows(
+            VideoServerException.class, () -> service.setHandRaised(USER, MEETING, true, null));
         verifyNoInteractions(meetingNode, newNode);
       }
     }

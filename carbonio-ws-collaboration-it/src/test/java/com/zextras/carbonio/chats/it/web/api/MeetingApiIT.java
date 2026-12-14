@@ -977,10 +977,7 @@ class MeetingApiIT {
 
       MockHttpResponse response =
           dispatcher.post(
-              url(meetingId),
-              (String) null,
-              Map.of("queue-id", user1Queue),
-              user1Token);
+              url(meetingId), (String) null, Map.of("queue-id", user1Queue), user1Token);
       assertEquals(200, response.getStatus());
       assertEquals(
           "{\"status\":\"ACCEPTED\"}", new String(response.getOutput(), StandardCharsets.UTF_8));
@@ -1027,10 +1024,7 @@ class MeetingApiIT {
 
       MockHttpResponse response =
           dispatcher.post(
-              url(meetingId),
-              (String) null,
-              Map.of("queue-id", user1Queue),
-              user1Token);
+              url(meetingId), (String) null, Map.of("queue-id", user1Queue), user1Token);
       assertEquals(200, response.getStatus());
       assertEquals(
           "{\"status\":\"ACCEPTED\"}", new String(response.getOutput(), StandardCharsets.UTF_8));
@@ -1075,10 +1069,7 @@ class MeetingApiIT {
 
       MockHttpResponse response =
           dispatcher.post(
-              url(meetingId),
-              (String) null,
-              Map.of("queue-id", user1Queue),
-              user1Token);
+              url(meetingId), (String) null, Map.of("queue-id", user1Queue), user1Token);
 
       assertEquals(424, response.getStatus());
       assertTrue(meetingTestUtils.getParticipant(meetingId, user1Id.toString()).isEmpty());
@@ -1107,10 +1098,7 @@ class MeetingApiIT {
 
       MockHttpResponse response =
           dispatcher.post(
-              url(meetingId),
-              (String) null,
-              Map.of("queue-id", user1Queue),
-              user1Token);
+              url(meetingId), (String) null, Map.of("queue-id", user1Queue), user1Token);
       assertEquals(403, response.getStatus());
       assertEquals(0, response.getOutput().length);
     }
@@ -1122,10 +1110,7 @@ class MeetingApiIT {
     void joinMeeting_testMeetingNotExists() throws Exception {
       MockHttpResponse response =
           dispatcher.post(
-              url(UUID.randomUUID()),
-              (String) null,
-              Map.of("queue-id", user1Queue),
-              user1Token);
+              url(UUID.randomUUID()), (String) null, Map.of("queue-id", user1Queue), user1Token);
 
       assertEquals(404, response.getStatus());
       assertEquals(0, response.getOutput().length);
@@ -1138,10 +1123,7 @@ class MeetingApiIT {
     void joinMeeting_testErrorUnauthenticatedUser() throws Exception {
       MockHttpResponse response =
           dispatcher.post(
-              url(UUID.randomUUID()),
-              (String) null,
-              Map.of("queue-id", user1Queue),
-              null);
+              url(UUID.randomUUID()), (String) null, Map.of("queue-id", user1Queue), null);
 
       assertEquals(401, response.getStatus());
       assertEquals(0, response.getOutput().length);
@@ -1174,10 +1156,7 @@ class MeetingApiIT {
 
       MockHttpResponse response =
           dispatcher.post(
-              url(meetingId),
-              (String) null,
-              Map.of("queue-id", user1Queue),
-              user1Token);
+              url(meetingId), (String) null, Map.of("queue-id", user1Queue), user1Token);
       assertEquals(200, response.getStatus());
       assertEquals(
           "{\"status\":\"ACCEPTED\"}", new String(response.getOutput(), StandardCharsets.UTF_8));
@@ -1299,8 +1278,7 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id,
               MeetingType.PERMANENT,
-              List.of(
-                  ParticipantBuilder.create(user1Id, user1Queue)),
+              List.of(ParticipantBuilder.create(user1Id, user1Queue)),
               true);
       integrationTestUtils.updateRoom(room.meetingId(meetingId.toString()));
 
@@ -1439,10 +1417,7 @@ class MeetingApiIT {
     void leaveMeeting_testMeetingNotExists() throws Exception {
       MockHttpResponse response =
           dispatcher.post(
-              url(UUID.randomUUID()),
-              (String) null,
-              Map.of("queue-id", user1Queue),
-              user1Token);
+              url(UUID.randomUUID()), (String) null, Map.of("queue-id", user1Queue), user1Token);
 
       assertEquals(404, response.getStatus());
       assertEquals(0, response.getOutput().length);
@@ -1455,10 +1430,7 @@ class MeetingApiIT {
     void leaveMeeting_testErrorUnauthenticatedUser() throws Exception {
       MockHttpResponse response =
           dispatcher.post(
-              url(UUID.randomUUID()),
-              (String) null,
-              Map.of("queue-id", user1Queue),
-              null);
+              url(UUID.randomUUID()), (String) null, Map.of("queue-id", user1Queue), null);
 
       assertEquals(401, response.getStatus());
       assertEquals(0, response.getOutput().length);
@@ -1934,7 +1906,8 @@ class MeetingApiIT {
 
     private MockHttpResponse hand(UUID meetingId, HandStatusDto status, String token)
         throws Exception {
-      return dispatcher.put(url(meetingId), objectMapper.writeValueAsString(status), Map.of(), token);
+      return dispatcher.put(
+          url(meetingId), objectMapper.writeValueAsString(status), Map.of(), token);
     }
 
     private JsonNode onlyUpdate() throws Exception {
@@ -1953,8 +1926,7 @@ class MeetingApiIT {
       UUID meetingId = meetingOfUser1AndUser2();
       videoServerMockServer.mockConnectedParticipant(user2Id.toString(), "{}");
 
-      MockHttpResponse response =
-          hand(meetingId, HandStatusDto.create().raised(true), user2Token);
+      MockHttpResponse response = hand(meetingId, HandStatusDto.create().raised(true), user2Token);
 
       assertEquals(204, response.getStatus());
       JsonNode update = onlyUpdate();
@@ -1989,8 +1961,7 @@ class MeetingApiIT {
       videoServerMockServer.mockConnectedParticipant(
           user2Id.toString(), "{\"hand_raised_at\":\"2026-12-14T10:00:00.000Z\"}");
 
-      MockHttpResponse response =
-          hand(meetingId, HandStatusDto.create().raised(false), user2Token);
+      MockHttpResponse response = hand(meetingId, HandStatusDto.create().raised(false), user2Token);
 
       assertEquals(204, response.getStatus());
       assertEquals(
@@ -2005,8 +1976,7 @@ class MeetingApiIT {
       videoServerMockServer.mockConnectedParticipant(
           user2Id.toString(), "{\"hand_raised_at\":\"2026-12-14T10:00:00.000Z\"}");
 
-      MockHttpResponse response =
-          hand(meetingId, HandStatusDto.create().raised(true), user2Token);
+      MockHttpResponse response = hand(meetingId, HandStatusDto.create().raised(true), user2Token);
 
       assertEquals(204, response.getStatus());
       verifyNoRoomService(VideoServerMockServer.UPDATE_PARTICIPANT);
@@ -2050,8 +2020,7 @@ class MeetingApiIT {
     void raiseHand_testErrorNotConnectedToTheVideoServer() throws Exception {
       UUID meetingId = meetingOfUser1AndUser2();
 
-      MockHttpResponse response =
-          hand(meetingId, HandStatusDto.create().raised(true), user2Token);
+      MockHttpResponse response = hand(meetingId, HandStatusDto.create().raised(true), user2Token);
 
       assertEquals(424, response.getStatus());
       verifyNoRoomService(VideoServerMockServer.UPDATE_PARTICIPANT);
@@ -2104,8 +2073,7 @@ class MeetingApiIT {
           meetingTestUtils.generateAndSaveMeeting(
               room1Id, List.of(ParticipantBuilder.create(user1Id, user1Queue)));
 
-      MockHttpResponse response =
-          hand(meetingId, HandStatusDto.create().raised(true), user2Token);
+      MockHttpResponse response = hand(meetingId, HandStatusDto.create().raised(true), user2Token);
 
       assertEquals(404, response.getStatus());
     }
@@ -2278,5 +2246,4 @@ class MeetingApiIT {
       assertEquals(424, response.getStatus());
     }
   }
-
 }

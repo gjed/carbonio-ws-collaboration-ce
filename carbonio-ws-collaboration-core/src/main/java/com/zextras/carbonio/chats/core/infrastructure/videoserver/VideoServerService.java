@@ -23,8 +23,7 @@ public interface VideoServerService extends HealthIndicator {
   void muteAudioStream(String userId, String meetingId, String moderatorId);
 
   /** A non-null moderatorId tells the participant which moderator lowered their hand. */
-  void setHandRaised(
-      String userId, String meetingId, boolean raised, @Nullable String moderatorId);
+  void setHandRaised(String userId, String meetingId, boolean raised, @Nullable String moderatorId);
 
   void probe();
 }

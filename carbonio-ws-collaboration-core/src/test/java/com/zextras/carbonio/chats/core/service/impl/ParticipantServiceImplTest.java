@@ -259,9 +259,7 @@ class ParticipantServiceImplTest {
               user2Queue1.toString(),
               MeetingParticipantClashed.create().meetingId(permanentMeetingId));
       verify(participantRepository, times(1))
-          .update(
-              participant2Session1
-                  .queueId(newQueue.toString()));
+          .update(participant2Session1.queueId(newQueue.toString()));
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString(), user2Id.toString(), user3Id.toString()),
@@ -282,8 +280,7 @@ class ParticipantServiceImplTest {
       ChatsHttpException exception =
           assertThrows(
               VideoServerException.class,
-              () ->
-                  participantService.insertMeetingParticipant(permanentMeetingId, currentUser));
+              () -> participantService.insertMeetingParticipant(permanentMeetingId, currentUser));
 
       assertEquals(424, exception.getHttpStatusCode());
       verify(participantRepository, never()).insert(any());
@@ -301,8 +298,7 @@ class ParticipantServiceImplTest {
       ChatsHttpException exception =
           assertThrows(
               ConflictException.class,
-              () ->
-                  participantService.insertMeetingParticipant(permanentMeetingId, currentUser));
+              () -> participantService.insertMeetingParticipant(permanentMeetingId, currentUser));
 
       assertEquals(Status.CONFLICT.getStatusCode(), exception.getHttpStatusCode());
       assertEquals(Status.CONFLICT.getReasonPhrase(), exception.getHttpStatusPhrase());
@@ -326,8 +322,7 @@ class ParticipantServiceImplTest {
       ChatsHttpException exception =
           assertThrows(
               ForbiddenException.class,
-              () ->
-                  participantService.insertMeetingParticipant(permanentMeetingId, currentUser));
+              () -> participantService.insertMeetingParticipant(permanentMeetingId, currentUser));
 
       assertEquals(Status.FORBIDDEN.getStatusCode(), exception.getHttpStatusCode());
       assertEquals(Status.FORBIDDEN.getReasonPhrase(), exception.getHttpStatusPhrase());
@@ -406,9 +401,7 @@ class ParticipantServiceImplTest {
               user1Queue1.toString(),
               MeetingParticipantClashed.create().meetingId(scheduledMeetingId));
       verify(participantRepository, times(1))
-          .update(
-              participant1Session1
-                  .queueId(newQueue.toString()));
+          .update(participant1Session1.queueId(newQueue.toString()));
       verify(eventDispatcher, times(1))
           .sendToUserExchange(
               List.of(user1Id.toString()),
@@ -996,7 +989,8 @@ class ParticipantServiceImplTest {
       ChatsHttpException exception =
           assertThrows(
               BadRequestException.class,
-              () -> participantService.updateAudioStream(permanentMeetingId, settings, currentUser));
+              () ->
+                  participantService.updateAudioStream(permanentMeetingId, settings, currentUser));
 
       assertEquals(Status.BAD_REQUEST.getStatusCode(), exception.getHttpStatusCode());
       verifyNoInteractions(

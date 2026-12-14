@@ -20,7 +20,6 @@ public interface ParticipantRepository {
 
   List<Participant> getByMeetingId(String meetingId);
 
-
   Participant insert(Participant participant);
 
   Participant update(Participant participant);

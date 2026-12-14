@@ -138,8 +138,7 @@ public class VideoServerHttpClient implements VideoServerClient {
   }
 
   @Override
-  public void sendData(
-      String room, List<String> destinationIdentities, String topic, byte[] data) {
+  public void sendData(String room, List<String> destinationIdentities, String topic, byte[] data) {
     Map<String, Object> request = new LinkedHashMap<>();
     request.put("room", room);
     request.put("data", Base64.getEncoder().encodeToString(data));
