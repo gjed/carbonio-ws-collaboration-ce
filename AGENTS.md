@@ -30,9 +30,6 @@
   (`VideoServerWebhookApi`, verified by `LiveKitWebhookVerifier`) and `VideoServerPresence` (20 s reconciliation
   with `ListParticipants`, removal after 60 s of absence); a removal is a conditional delete on the participant's
   `UPDATED_AT`, so a participant who joined again after that connection is kept.
-- `POST /meetings/{id}/media/diagnostics` only writes INFO `media-diag` lines (`MediaDiagnosticsServiceImpl`); its
-  64 KiB cap is `MediaDiagnosticsBodyLimitFilter`. Its rate limit (1 call/s per user) and the "removed in the last
-  10 minutes" record in `ParticipantServiceImpl` are in memory, per instance.
 
 ## Framework
 

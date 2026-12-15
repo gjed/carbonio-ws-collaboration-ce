@@ -47,11 +47,5 @@ public interface ParticipantService {
 
   void clear(UUID meetingId);
 
-  /**
-   * Fails with not found unless the user is a participant of the meeting, or stopped being one in
-   * the last ten minutes as seen by this instance.
-   */
-  void validateCurrentOrRecentParticipant(UUID meetingId, UserPrincipal currentUser);
-
   Optional<Participant> getByQueueId(UUID queueId);
 }

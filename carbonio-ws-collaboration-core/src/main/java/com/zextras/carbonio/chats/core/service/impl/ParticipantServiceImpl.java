@@ -4,8 +4,6 @@
 
 package com.zextras.carbonio.chats.core.service.impl;
 
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.zextras.carbonio.async.model.EventType;
@@ -40,13 +38,9 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 @Singleton
 public class ParticipantServiceImpl implements ParticipantService {
-
-  public static final Duration RECENT_PARTICIPANT_TIME = Duration.ofMinutes(10);
-  private static final long RECENTLY_REMOVED_LIMIT = 100_000;
 
   private final MeetingService meetingService;
   private final RoomService roomService;
@@ -55,7 +49,6 @@ public class ParticipantServiceImpl implements ParticipantService {
   private final VideoServerService videoServerService;
   protected final EventDispatcher eventDispatcher;
   private final Clock clock;
-  private final Cache<RemovedParticipant, Boolean> recentlyRemoved;
 
   @Inject
   public ParticipantServiceImpl(
@@ -73,13 +66,6 @@ public class ParticipantServiceImpl implements ParticipantService {
     this.videoServerService = videoServerService;
     this.eventDispatcher = eventDispatcher;
     this.clock = clock;
-    this.recentlyRemoved =
-        Caffeine.newBuilder()
-            .expireAfterWrite(RECENT_PARTICIPANT_TIME)
-            .maximumSize(RECENTLY_REMOVED_LIMIT)
-            .ticker(() -> TimeUnit.MILLISECONDS.toNanos(clock.millis()))
-            .executor(Runnable::run)
-            .build();
   }
 
   @Override
@@ -318,7 +304,6 @@ public class ParticipantServiceImpl implements ParticipantService {
       videoServerService.destroyMeetingParticipant(participant.getUserId(), meeting.getId());
     }
     participantRepository.remove(participant);
-    rememberRemoved(meeting.getId(), participant.getUserId());
     notifyParticipantLeft(participant.getUserId(), meeting, room, reason);
     if (kicked) {
       try {
@@ -343,7 +328,6 @@ public class ParticipantServiceImpl implements ParticipantService {
             meeting.getId(), userId, notJoinedAfter)) {
       return false;
     }
-    rememberRemoved(meeting.getId(), userId);
     videoServerService.destroyMeetingParticipant(userId, meeting.getId());
     notifyParticipantLeft(userId, meeting, room.get(), MeetingParticipantLeftReason.LEFT);
     afterParticipantLeft(userId, meeting, room.get());
@@ -460,26 +444,8 @@ public class ParticipantServiceImpl implements ParticipantService {
 
   @Override
   public void clear(UUID meetingId) {
-    participantRepository
-        .getByMeetingId(meetingId.toString())
-        .forEach(participant -> rememberRemoved(meetingId.toString(), participant.getUserId()));
     participantRepository.clear(meetingId.toString());
   }
-
-  @Override
-  public void validateCurrentOrRecentParticipant(UUID meetingId, UserPrincipal currentUser) {
-    if (recentlyRemoved.getIfPresent(
-            new RemovedParticipant(meetingId.toString(), currentUser.getId()))
-        == null) {
-      validateMeetingParticipant(currentUser.getId(), validateMeeting(meetingId));
-    }
-  }
-
-  private void rememberRemoved(String meetingId, String userId) {
-    recentlyRemoved.put(new RemovedParticipant(meetingId, userId), Boolean.TRUE);
-  }
-
-  private record RemovedParticipant(String meetingId, String userId) {}
 
   @Override
   public Optional<Participant> getByQueueId(UUID queueId) {

@@ -19,15 +19,6 @@ meeting media.
   connected). The room is created on the videoserver if needed. `404 Not Found` when the meeting does
   not exist or the user is not one of its participants, `400 Bad Request` when the meeting is not
   active, `424 Failed Dependency` when no videoserver is reachable.
-- **API**: Added POST `/meetings/{meetingId}/media/diagnostics` — body `MediaDiagnostics
-  { events: [ { ts, kind, data } ] }` (1 to 200 events; `ts` epoch milliseconds, `kind` 1 to 64
-  characters, `data` any JSON object): the client's videoserver event log. Each event is written to
-  the server log at INFO as one line, `media-diag meeting=<id> user=<id> ts=<ts> kind=<kind>
-  data=<compact JSON>`, without control characters and cut at 2 KiB. Nothing is stored, no event is
-  sent, `204 No Content`. `404 Not Found` unless the caller is a participant of the meeting or
-  stopped being one in the last 10 minutes (as seen by the server instance that handles the call),
-  `413 Payload Too Large` over 64 KiB or 200 events, `429 Too Many Requests` for a second call by
-  the same user within a second, `400 Bad Request` for a malformed body.
 - **API**: Removed PUT `/meetings/{meetingId}/media`, `/media/answer`, `/media/subscribe`,
   `/media/quality`, `/audio/offer`, `/audio/iceRestart`, `/video/iceRestart` and
   `/screen/iceRestart`, with `MediaStreamSettings`. POST `/meetings/{meetingId}/join` takes no body

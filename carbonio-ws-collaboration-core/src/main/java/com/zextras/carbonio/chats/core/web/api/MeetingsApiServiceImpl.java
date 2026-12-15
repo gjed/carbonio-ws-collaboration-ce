@@ -13,7 +13,6 @@ import com.zextras.carbonio.chats.core.exception.ForbiddenException;
 import com.zextras.carbonio.chats.core.exception.UnauthorizedException;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerConnection;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerMonitor;
-import com.zextras.carbonio.chats.core.service.MediaDiagnosticsService;
 import com.zextras.carbonio.chats.core.service.MeetingService;
 import com.zextras.carbonio.chats.core.service.ParticipantService;
 import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
@@ -23,7 +22,6 @@ import com.zextras.carbonio.chats.model.JoinMeetingResultDto;
 import com.zextras.carbonio.chats.model.JoinStatusDto;
 import com.zextras.carbonio.chats.model.KickParticipantDto;
 import com.zextras.carbonio.chats.model.MediaConnectionDto;
-import com.zextras.carbonio.chats.model.MediaDiagnosticsDto;
 import com.zextras.carbonio.chats.model.NewMeetingDataDto;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
@@ -37,18 +35,15 @@ public class MeetingsApiServiceImpl implements MeetingsApiService {
   private final MeetingService meetingService;
   protected final ParticipantService participantService;
   protected final VideoServerMonitor videoServerMonitor;
-  private final MediaDiagnosticsService mediaDiagnosticsService;
 
   @Inject
   public MeetingsApiServiceImpl(
       MeetingService meetingService,
       ParticipantService participantService,
-      VideoServerMonitor videoServerMonitor,
-      MediaDiagnosticsService mediaDiagnosticsService) {
+      VideoServerMonitor videoServerMonitor) {
     this.meetingService = meetingService;
     this.participantService = participantService;
     this.videoServerMonitor = videoServerMonitor;
-    this.mediaDiagnosticsService = mediaDiagnosticsService;
   }
 
   protected static UserPrincipal getCurrentUser(SecurityContext securityContext) {
@@ -267,14 +262,6 @@ public class MeetingsApiServiceImpl implements MeetingsApiService {
     return Response.status(Status.OK)
         .entity(MediaConnectionDto.create().path(connection.path()).token(connection.token()))
         .build();
-  }
-
-  @Override
-  public Response sendMediaDiagnostics(
-      UUID meetingId, MediaDiagnosticsDto mediaDiagnosticsDto, SecurityContext securityContext) {
-    UserPrincipal currentUser = getCurrentUser(securityContext);
-    mediaDiagnosticsService.log(meetingId, mediaDiagnosticsDto, currentUser);
-    return Response.noContent().build();
   }
 
   @Override
