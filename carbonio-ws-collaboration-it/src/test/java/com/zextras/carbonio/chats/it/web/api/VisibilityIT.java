@@ -4,6 +4,7 @@
 
 package com.zextras.carbonio.chats.it.web.api;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -394,21 +395,19 @@ class VisibilityIT {
   class Quotes {
 
     @Test
-    @DisplayName("A reply to an original hidden by cleared_at has no repliedMessage")
-    void hiddenOriginalNotQuoted() throws Exception {
-      JsonNode forB = messageItem(timelineItems("", bToken), m2);
-      assertFalse(forB.has("replyToId"));
-      assertFalse(hasQuote(forB));
+    @DisplayName("A reply to an original older than cleared_at keeps its repliedMessage for B")
+    void olderOriginalStillQuoted() throws Exception {
+      assertFalse(ids(timelineItems("", bToken)).contains(m1));
 
-      for (String token : List.of(aToken, cToken)) {
+      for (String token : List.of(aToken, bToken, cToken)) {
         JsonNode quoted = messageItem(timelineItems("", token), m2);
         assertEquals("needle-one", quoted.get("repliedMessage").get("text").asText());
       }
     }
 
     @Test
-    @DisplayName("After a manual clear, A loses m1 and its quotes but keeps newer quotes")
-    void manualClearHidesQuotes() throws Exception {
+    @DisplayName("After a manual clear, A loses m1 from the timeline but keeps every quote")
+    void manualClearKeepsQuotes() throws Exception {
       clearHistoryOf(aUserId, T3_5);
       String replyToOld = saveMessage(roomId, aUserId, "fourth", T5, m1);
       String replyToNew = saveMessage(roomId, aUserId, "fifth", T5.plusSeconds(1), m3);
@@ -417,7 +416,8 @@ class VisibilityIT {
       assertNothingUpTo(itemsA, T3_5);
       assertFalse(ids(itemsA).contains(m1));
       assertFalse(ids(itemsA).contains(m2));
-      assertFalse(hasQuote(messageItem(itemsA, replyToOld)));
+      assertEquals(
+          "needle-one", messageItem(itemsA, replyToOld).get("repliedMessage").get("text").asText());
       assertEquals(
           "third", messageItem(itemsA, replyToNew).get("repliedMessage").get("text").asText());
       assertNothingUpTo(timelineItems("?around=" + enc(T5), aToken), T3_5);
@@ -458,10 +458,9 @@ class VisibilityIT {
     }
 
     @Test
-    @DisplayName("Search hides the reply reference when the original is hidden")
+    @DisplayName("Search keeps the reply reference when the original is older than the floor")
     void replyReferenceInSearch() throws Exception {
       for (String token : List.of(aToken, bToken)) {
-        boolean visible = token.equals(aToken);
         JsonNode search =
             json(dispatcher.get(String.format("/rooms/%s/messages/search?q=second", roomId), token))
                 .get("messages");
@@ -472,18 +471,19 @@ class VisibilityIT {
           }
         }
         assertNotNull(reply);
-        assertEquals(visible, reply.has("replyToId"));
+          assertEquals(m1, reply.get("replyToId").asText());
       }
     }
 
     @Test
-    @DisplayName("Attachment list excludes hidden files for B")
+    @DisplayName("Attachment list includes files older than cleared_at for B")
     void attachments() throws Exception {
       List<String> idsB = new ArrayList<>();
       JsonNode pageB = json(dispatcher.get(String.format("/rooms/%s/attachments", roomId), bToken));
       pageB.get("attachments").forEach(n -> idsB.add(n.get("id").asText()));
-      assertEquals(List.of(fileNew), idsB);
-      assertEquals(1, pageB.get("total").asInt());
+      assertTrue(idsB.containsAll(List.of(fileOld, fileNew)));
+      assertEquals(2, idsB.size());
+      assertEquals(2, pageB.get("total").asInt());
 
       JsonNode pageC = json(dispatcher.get(String.format("/rooms/%s/attachments", roomId), cToken));
       assertEquals(2, pageC.get("attachments").size());
@@ -509,8 +509,8 @@ class VisibilityIT {
     }
 
     @Test
-    @DisplayName("List and by-id access follow the owning message time, not the file time")
-    void attachmentsFollowTheMessageTime() throws Exception {
+    @DisplayName("List and by-id access ignore cleared_at whatever the message or file time")
+    void attachmentsIgnoreClearedAt() throws Exception {
       String visibleByMessage = attachmentOf("late-message.png", T1, T4);
       String hiddenByMessage = attachmentOf("early-message.png", T4, T1);
 
@@ -519,14 +519,51 @@ class VisibilityIT {
           .get("attachments")
           .forEach(n -> idsB.add(n.get("id").asText()));
       assertTrue(idsB.contains(visibleByMessage));
-      assertFalse(idsB.contains(hiddenByMessage));
+      assertTrue(idsB.contains(hiddenByMessage));
 
       assertEquals(
           200,
           dispatcher.get(String.format("/attachments/%s", visibleByMessage), bToken).getStatus());
       assertEquals(
-          404,
+          200,
           dispatcher.get(String.format("/attachments/%s", hiddenByMessage), bToken).getStatus());
+    }
+
+    @Test
+    @DisplayName("An image message older than cleared_at is listed and downloadable for B")
+    void olderImageMessageListedAndDownloadable() throws Exception {
+      FileMock fileMock = MockedFiles.get(MockedFileType.PEANUTS_IMAGE);
+      integrationTestUtils.generateAndSaveFileMetadata(
+          fileMock, FileMetadataType.ATTACHMENT, aUserId, roomId);
+      String older = fileMock.getId();
+      integrationTestUtils.setFileTime(older, T1);
+      String messageId = UUID.randomUUID().toString();
+      messageRepository.insert(
+          Message.create()
+              .id(messageId)
+              .roomId(roomId.toString())
+              .senderId(aUserId.toString())
+              .text("older-image")
+              .attachmentId(older));
+      integrationTestUtils.setMessageTime(messageId, T1);
+      fileMetadataRepository.save(
+          integrationTestUtils
+              .getFileMetadataById(UUID.fromString(older))
+              .orElseThrow()
+              .messageId(messageId));
+      storageMockServer.mockDownload(fileMock, true);
+
+      List<String> idsB = new ArrayList<>();
+      json(dispatcher.get(String.format("/rooms/%s/attachments", roomId), bToken))
+          .get("attachments")
+          .forEach(n -> idsB.add(n.get("id").asText()));
+      assertTrue(idsB.contains(older));
+      assertEquals(
+          200, dispatcher.get(String.format("/attachments/%s", older), bToken).getStatus());
+      MockHttpResponse download =
+          dispatcher.get(String.format("/attachments/%s/download", older), bToken);
+      assertEquals(200, download.getStatus());
+      assertArrayEquals(fileMock.getFileBytes(), download.getOutput());
     }
 
     @Test
@@ -544,13 +581,10 @@ class VisibilityIT {
     }
 
     @Test
-    @DisplayName("Attachment by id, info and download are 404 for B when hidden, fine for C")
+    @DisplayName("Attachment by id, info and download are fine for B also below cleared_at")
     void attachmentById() throws Exception {
       assertEquals(
-          404, dispatcher.get(String.format("/attachments/%s", fileOld), bToken).getStatus());
-      assertEquals(
-          404,
-          dispatcher.get(String.format("/attachments/%s/download", fileOld), bToken).getStatus());
+          200, dispatcher.get(String.format("/attachments/%s", fileOld), bToken).getStatus());
       assertEquals(
           200, dispatcher.get(String.format("/attachments/%s", fileNew), bToken).getStatus());
       assertEquals(
@@ -563,19 +597,19 @@ class VisibilityIT {
   class Actions {
 
     @Test
-    @DisplayName("B replying to a hidden message gets 404 and nothing is inserted")
-    void replyToHidden() throws Exception {
+    @DisplayName("B can reply to a message older than cleared_at")
+    void replyToOlderMessage() throws Exception {
       int before = messageCount();
-      assertEquals(404, reply(bToken, m1).getStatus());
-      assertEquals(before, messageCount());
+      assertEquals(201, reply(bToken, m1).getStatus());
+      assertEquals(before + 1, messageCount());
     }
 
     @Test
-    @DisplayName("Reply to an item exactly at cleared_at is 404, just after it is 201")
+    @DisplayName("Reply to an item at, just after or before cleared_at is 201")
     void replyBoundary() throws Exception {
       String atClear = saveMessage(roomId, aUserId, "at-clear", T2, null);
       String afterClear = saveMessage(roomId, aUserId, "after-clear", T2_AFTER, null);
-      assertEquals(404, reply(bToken, atClear).getStatus());
+      assertEquals(201, reply(bToken, atClear).getStatus());
       assertEquals(201, reply(bToken, afterClear).getStatus());
       assertEquals(201, reply(bToken, m2).getStatus());
     }
@@ -599,13 +633,19 @@ class VisibilityIT {
     }
 
     @Test
-    @DisplayName("B forward, pin, react and read of a hidden message are all 404")
-    void hiddenActions() throws Exception {
+    @DisplayName("B can forward, pin and react to a message older than cleared_at")
+    void olderMessageActions() throws Exception {
       UUID other = otherRoom();
-      assertEquals(404, forward(bToken, m1, other).getStatus());
-      assertEquals(0, messageRepository.getByRoomId(other.toString(), null, null, 10).size());
-      assertEquals(404, pin(m1, bToken).getStatus());
-      assertEquals(404, react(m1, bToken).getStatus());
+      assertEquals(201, forward(bToken, m1, other).getStatus());
+      assertEquals(1, messageRepository.getByRoomId(other.toString(), null, null, 10).size());
+      assertEquals(204, pin(m1, bToken).getStatus());
+      assertEquals(204, react(m1, bToken).getStatus());
+      assertEquals(1, reactionRepository.getByMessageId(m1).size());
+    }
+
+    @Test
+    @DisplayName("B read of an item at or before cleared_at is 404")
+    void hiddenRead() throws Exception {
       for (String id : List.of(m1, eventOld, eventAtCleared)) {
         assertEquals(404, markRead(id, bToken).getStatus(), id);
       }
@@ -613,34 +653,49 @@ class VisibilityIT {
     }
 
     @Test
-    @DisplayName("An attachment replying to a hidden target is 404 and stores nothing")
-    void attachmentReplyToHidden() throws Exception {
+    @DisplayName("An attachment replying to a message older than cleared_at is stored")
+    void attachmentReplyToOlderMessage() throws Exception {
       FileMock fileMock = MockedFiles.get(MockedFileType.PEANUTS_IMAGE);
+      storageMockServer.mockUpload(
+          fileMock,
+          new StorageMockServer.UploadResponse()
+              .digest("")
+              .digestAlgorithm("")
+              .size(fileMock.getSize()),
+          true);
       int messagesBefore = messageCount();
       int filesBefore =
           integrationTestUtils
               .getFileMetadataByRoomIdAndType(roomId, FileMetadataType.ATTACHMENT)
               .size();
 
-      MockHttpResponse response =
-          dispatcher.postMultipart(
-              String.format("/rooms/%s/attachments", roomId),
-              fileMock.getFileBytes(),
-              Map.of(
-                  "mimeType",
-                  fileMock.getMimeType(),
-                  "contentLength",
-                  String.valueOf(fileMock.getSize()),
-                  "replyToId",
-                  m1),
-              StringFormatUtils.encodeToUtf8(fileMock.getName()),
-              ContentType.parse(fileMock.getMimeType()),
-              bToken);
+      MockHttpResponse response;
+      try (MockedStatic<UUID> uuid = Mockito.mockStatic(UUID.class)) {
+        uuid.when(UUID::randomUUID).thenReturn(fileMock.getUUID());
+        uuid.when(() -> UUID.fromString(fileMock.getUUID().toString()))
+            .thenReturn(fileMock.getUUID());
+        uuid.when(() -> UUID.fromString(roomId.toString())).thenReturn(roomId);
+        uuid.when(() -> UUID.fromString(bUserId.toString())).thenReturn(bUserId);
+        response =
+            dispatcher.postMultipart(
+                String.format("/rooms/%s/attachments", roomId),
+                fileMock.getFileBytes(),
+                Map.of(
+                    "mimeType",
+                    fileMock.getMimeType(),
+                    "contentLength",
+                    String.valueOf(fileMock.getSize()),
+                    "replyToId",
+                    m1),
+                StringFormatUtils.encodeToUtf8(fileMock.getName()),
+                ContentType.parse(fileMock.getMimeType()),
+                bToken);
+      }
 
-      assertEquals(404, response.getStatus(), response.getContentAsString());
-      assertEquals(messagesBefore, messageCount());
+      assertEquals(201, response.getStatus(), response.getContentAsString());
+      assertEquals(messagesBefore + 1, messageCount());
       assertEquals(
-          filesBefore,
+          filesBefore + 1,
           integrationTestUtils
               .getFileMetadataByRoomIdAndType(roomId, FileMetadataType.ATTACHMENT)
               .size());
@@ -665,37 +720,36 @@ class VisibilityIT {
     }
 
     @Test
-    @DisplayName("After a manual clear A can no longer act on messages up to the clear")
-    void manualClearBlocksActions() throws Exception {
+    @DisplayName("After a manual clear A can still act on messages up to the clear")
+    void manualClearKeepsActions() throws Exception {
       clearHistoryOf(aUserId, T3_5);
-      assertEquals(404, reply(aToken, m1).getStatus());
-      assertEquals(404, pin(m1, aToken).getStatus());
+      assertEquals(201, reply(aToken, m1).getStatus());
+      assertEquals(204, pin(m1, aToken).getStatus());
       assertEquals(201, reply(aToken, m3).getStatus());
     }
 
     @Test
-    @DisplayName("Edit, delete and reaction removal of own message below own floor are 404")
+    @DisplayName("Edit, delete and reaction removal of own message below own floor succeed")
     void ownWritesBelowOwnFloor() throws Exception {
       assertEquals(204, react(m1, aToken).getStatus());
       clearHistoryOf(aUserId, T3_5);
 
-      assertEquals(404, edit(m1, aToken).getStatus());
-      assertEquals(404, delete(m1, aToken).getStatus());
-      assertEquals(404, removeReaction(m1, aToken).getStatus());
+      assertEquals(200, edit(m1, aToken).getStatus());
+      assertEquals(204, removeReaction(m1, aToken).getStatus());
+      assertEquals(204, delete(m1, aToken).getStatus());
 
       Message stored = messageRepository.getById(m1).orElseThrow();
-      assertEquals("needle-one", stored.getText());
-      assertFalse(Boolean.TRUE.equals(stored.isDeleted()));
-      assertEquals(1, reactionRepository.getByMessageId(m1).size());
+      assertTrue(Boolean.TRUE.equals(stored.isDeleted()));
+      assertEquals(0, reactionRepository.getByMessageId(m1).size());
       assertEquals(200, edit(m3, aToken).getStatus());
       assertEquals(204, delete(m3, aToken).getStatus());
     }
 
     @Test
-    @DisplayName("B edit and delete of a hidden message are 404, of a visible one of A are 403")
-    void hiddenWritesOfOthers() throws Exception {
-      assertEquals(404, edit(m1, bToken).getStatus());
-      assertEquals(404, delete(m1, bToken).getStatus());
+    @DisplayName("B edit and delete of messages of A are 403 below or above its floor")
+    void writesOfOthers() throws Exception {
+      assertEquals(403, edit(m1, bToken).getStatus());
+      assertEquals(403, delete(m1, bToken).getStatus());
       assertEquals(403, edit(m2, bToken).getStatus());
       assertEquals(403, delete(m2, bToken).getStatus());
     }
@@ -747,24 +801,20 @@ class VisibilityIT {
     }
 
     @Test
-    @DisplayName("MessageReceived embeds the quoted original only for members who can see it")
-    void quoteSplit() throws Exception {
+    @DisplayName("MessageReceived embeds the quoted original for every member")
+    void quoteToEveryone() throws Exception {
       String queueA = bindQueue(aUserId);
       String queueB = bindQueue(bUserId);
       String queueC = bindQueue(cUserId);
 
       assertEquals(201, reply(aToken, m1).getStatus());
 
-      for (String queue : List.of(queueA, queueC)) {
+      for (String queue : List.of(queueA, queueB, queueC)) {
         JsonNode event = nextEvent(queue);
         assertEquals("MessageReceived", event.get("type").asText());
+        assertEquals(m1, event.get("message").get("replyToId").asText());
         assertEquals("needle-one", event.get("message").get("repliedMessage").get("text").asText());
       }
-      JsonNode forB = nextEvent(queueB);
-      assertEquals("MessageReceived", forB.get("type").asText());
-      assertFalse(forB.get("message").has("replyToId"));
-      assertFalse(hasQuote(forB.get("message")));
-      assertFalse(forB.toString().contains("needle-one"));
     }
 
     @Test
@@ -790,31 +840,26 @@ class VisibilityIT {
     }
 
     @Test
-    @DisplayName("MessagePinned of a reply embeds the original only for members who can see it")
-    void pinnedReplySplit() throws Exception {
+    @DisplayName("MessagePinned of a reply embeds the original for every member")
+    void pinnedReplyToEveryone() throws Exception {
       String queueA = bindQueue(aUserId);
       String queueB = bindQueue(bUserId);
       String queueC = bindQueue(cUserId);
 
       assertEquals(204, pin(m2, aToken).getStatus());
 
-      for (String queue : List.of(queueA, queueC)) {
+      for (String queue : List.of(queueA, queueB, queueC)) {
         JsonNode event = nextEvent(queue);
         assertEquals("MessagePinned", event.get("type").asText());
+        assertEquals(m2, event.get("message").get("id").asText());
         assertEquals(m1, event.get("message").get("replyToId").asText());
         assertEquals("needle-one", event.get("message").get("repliedMessage").get("text").asText());
       }
-      JsonNode forB = nextEvent(queueB);
-      assertEquals("MessagePinned", forB.get("type").asText());
-      assertEquals(m2, forB.get("message").get("id").asText());
-      assertFalse(forB.get("message").has("replyToId"));
-      assertFalse(forB.get("message").has("repliedMessage"));
-      assertFalse(forB.toString().contains("needle-one"));
     }
 
     @Test
-    @DisplayName("MessageEdited reaches only members who can see the edited message")
-    void editSplit() throws Exception {
+    @DisplayName("MessageEdited reaches every member, also for messages below their floor")
+    void editToEveryone() throws Exception {
       String queueA = bindQueue(aUserId);
       String queueB = bindQueue(bUserId);
       String queueC = bindQueue(cUserId);
@@ -830,15 +875,14 @@ class VisibilityIT {
           putJson(String.format("/rooms/%s/messages/%s/edit", roomId, m2), edit, aToken)
               .getStatus());
 
-      for (String queue : List.of(queueA, queueC)) {
+      for (String queue : List.of(queueA, queueB, queueC)) {
         assertEquals(m1, nextEvent(queue).get("messageId").asText());
         assertEquals(m2, nextEvent(queue).get("messageId").asText());
       }
-      assertEquals(m2, nextEvent(queueB).get("messageId").asText());
     }
 
     @Test
-    @DisplayName("MessageEdited of the current room pin reaches every member, even below the floor")
+    @DisplayName("MessageEdited reaches every member whether or not the message is the room pin")
     void editOfCurrentPinReachesEveryone() throws Exception {
       String queueA = bindQueue(aUserId);
       String queueB = bindQueue(bUserId);
@@ -854,16 +898,15 @@ class VisibilityIT {
       pinRepository.unpin(roomId.toString(), m1);
       assertEquals(200, edit(m1, aToken).getStatus());
       assertEquals(200, edit(m2, aToken).getStatus());
-      for (String queue : List.of(queueA, queueC)) {
+      for (String queue : List.of(queueA, queueB, queueC)) {
         assertEquals(m1, nextEvent(queue).get("messageId").asText());
         assertEquals(m2, nextEvent(queue).get("messageId").asText());
       }
-      assertEquals(m2, nextEvent(queueB).get("messageId").asText());
     }
 
     @Test
-    @DisplayName("MessageDeleted reaches only members who can see the deleted message")
-    void deleteSplit() throws Exception {
+    @DisplayName("MessageDeleted reaches every member, also for messages below their floor")
+    void deleteToEveryone() throws Exception {
       pinRepository.unpin(roomId.toString(), m1);
       String queueA = bindQueue(aUserId);
       String queueB = bindQueue(bUserId);
@@ -872,34 +915,29 @@ class VisibilityIT {
       assertEquals(204, delete(m1, aToken).getStatus());
       assertEquals(204, delete(m2, aToken).getStatus());
 
-      for (String queue : List.of(queueA, queueC)) {
+      for (String queue : List.of(queueA, queueB, queueC)) {
         JsonNode first = nextEvent(queue);
         assertEquals("MessageDeleted", first.get("type").asText());
         assertEquals(m1, first.get("messageId").asText());
         assertEquals(m2, nextEvent(queue).get("messageId").asText());
       }
-      JsonNode forB = nextEvent(queueB);
-      assertEquals("MessageDeleted", forB.get("type").asText());
-      assertEquals(m2, forB.get("messageId").asText());
     }
 
     @Test
-    @DisplayName(
-        "Deleting the hidden current pin: MessageDeleted is filtered, MessageUnpinned is not")
-    void deleteOfHiddenPin() throws Exception {
+    @DisplayName("Deleting the current pin below B floor sends MessageDeleted and MessageUnpinned")
+    void deleteOfPinBelowFloor() throws Exception {
       String queueA = bindQueue(aUserId);
       String queueB = bindQueue(bUserId);
       String queueC = bindQueue(cUserId);
 
       assertEquals(204, delete(m1, aToken).getStatus());
 
-      for (String queue : List.of(queueA, queueC)) {
+      for (String queue : List.of(queueA, queueB, queueC)) {
         assertEquals("MessageDeleted", nextEvent(queue).get("type").asText());
-        assertEquals("MessageUnpinned", nextEvent(queue).get("type").asText());
+        JsonNode unpinned = nextEvent(queue);
+        assertEquals("MessageUnpinned", unpinned.get("type").asText());
+        assertEquals(m1, unpinned.get("messageId").asText());
       }
-      JsonNode forB = nextEvent(queueB);
-      assertEquals("MessageUnpinned", forB.get("type").asText());
-      assertEquals(m1, forB.get("messageId").asText());
     }
 
     @Test
@@ -929,8 +967,8 @@ class VisibilityIT {
     }
 
     @Test
-    @DisplayName("ReactionChanged reaches only members who can see the reacted message")
-    void reactionSplit() throws Exception {
+    @DisplayName("ReactionChanged reaches every member, also for messages below their floor")
+    void reactionToEveryone() throws Exception {
       String queueA = bindQueue(aUserId);
       String queueB = bindQueue(bUserId);
       String queueC = bindQueue(cUserId);
@@ -943,7 +981,7 @@ class VisibilityIT {
               .delete(String.format("/rooms/%s/messages/%s/reaction", roomId, m1), aToken)
               .getStatus());
 
-      for (String queue : List.of(queueA, queueC)) {
+      for (String queue : List.of(queueA, queueB, queueC)) {
         JsonNode added1 = nextEvent(queue);
         assertEquals("ReactionChanged", added1.get("type").asText());
         assertEquals(m1, added1.get("messageId").asText());
@@ -952,9 +990,6 @@ class VisibilityIT {
         assertEquals(m1, removed1.get("messageId").asText());
         assertEquals("removed", removed1.get("operation").asText());
       }
-      JsonNode forB = nextEvent(queueB);
-      assertEquals("ReactionChanged", forB.get("type").asText());
-      assertEquals(m2, forB.get("messageId").asText());
     }
   }
 
@@ -1237,6 +1272,78 @@ class VisibilityIT {
               .orElseThrow()
               .getClearedAt();
       assertTrue(OffsetDateTime.parse(events.get(0).get("createdAt").asText()).isAfter(clearedAt));
+    }
+
+    @Test
+    @DisplayName("A member added with history hidden sees older attachments and quotes")
+    void addedWithHiddenHistoryKeepsAttachmentsAndQuotes() throws Exception {
+      UUID hidden = MockedAccount.getAccount(MockedAccountType.SCHROEDER).getUUID();
+      String hiddenToken = MockedAccount.getAccount(MockedAccountType.SCHROEDER).getToken();
+      MockHttpResponse created =
+          dispatcher.post(
+              "/rooms",
+              objectMapper.writeValueAsString(
+                  Map.of(
+                      "name",
+                      "e2e-keep",
+                      "description",
+                      "d",
+                      "type",
+                      "GROUP",
+                      "members",
+                      List.of(
+                          Map.of("userId", bUserId.toString(), "owner", false),
+                          Map.of("userId", cUserId.toString(), "owner", false)))),
+              aToken);
+      assertEquals(201, created.getStatus(), created.getContentAsString());
+      String newRoomId = objectMapper.readTree(created.getContentAsString()).get("id").asText();
+
+      String oldText = sendText(newRoomId, "old text");
+      String attachmentMessage = sendAttachment(newRoomId);
+      MockHttpResponse added =
+          dispatcher.post(
+              String.format("/rooms/%s/members", newRoomId),
+              objectMapper.writeValueAsString(
+                  List.of(
+                      Map.of("userId", hidden.toString(), "owner", false, "historyCleared", true))),
+              aToken);
+      assertEquals(201, added.getStatus(), added.getContentAsString());
+      MockHttpResponse reply =
+          dispatcher.post(
+              String.format("/rooms/%s/messages", newRoomId),
+              objectMapper.writeValueAsString(Map.of("text", "re", "replyToId", oldText)),
+              aToken);
+      assertEquals(201, reply.getStatus(), reply.getContentAsString());
+      String replyId = objectMapper.readTree(reply.getContentAsString()).get("id").asText();
+
+      JsonNode attachments =
+          json(dispatcher.get(String.format("/rooms/%s/attachments", newRoomId), hiddenToken));
+      assertEquals(1, attachments.get("attachments").size());
+      String attachmentId = attachments.get("attachments").get(0).get("id").asText();
+      assertEquals(
+          200,
+          dispatcher.get(String.format("/attachments/%s", attachmentId), hiddenToken).getStatus());
+
+      JsonNode items =
+          json(dispatcher.get(String.format("/rooms/%s/timeline", newRoomId), hiddenToken))
+              .get("items");
+      List<String> messageIds = new ArrayList<>();
+      JsonNode replyMessage = null;
+      for (JsonNode item : items) {
+        JsonNode message = item.get("message");
+        if (message != null && !message.isNull()) {
+          messageIds.add(message.get("id").asText());
+          if (replyId.equals(message.get("id").asText())) {
+            replyMessage = message;
+          }
+        }
+      }
+      assertEquals(List.of(replyId), messageIds);
+      assertFalse(messageIds.contains(oldText));
+      assertFalse(messageIds.contains(attachmentMessage));
+      assertNotNull(replyMessage);
+      assertEquals(oldText, replyMessage.get("replyToId").asText());
+      assertEquals("old text", replyMessage.get("repliedMessage").get("text").asText());
     }
 
     private String sendText(String targetRoomId, String text) throws Exception {

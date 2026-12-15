@@ -115,7 +115,7 @@ class WsEventWireIT {
         .execute();
 
     String reply1 = send(room, "{\"text\":\"reply hidden\",\"replyToId\":\"" + m1 + "\"}");
-    capture("reply to a message hidden from one member");
+    capture("reply to a message older than one member's floor");
     String m3 = send(room, "{\"text\":\"third\"}");
     capture("send after clear");
     String reply2 = send(room, "{\"text\":\"reply visible\",\"replyToId\":\"" + m3 + "\"}");
@@ -229,10 +229,10 @@ class WsEventWireIT {
       SNOOPY <- {"type":"MessageReceived","message":{"id":"<id2>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"second","createdAt":"<ts>","reactions":[]}}
       CHARLIE <- {"type":"MessageReceived","message":{"id":"<id2>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"second","createdAt":"<ts>","reactions":[]}}
       LUCY <- {"type":"MessageReceived","message":{"id":"<id2>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"second","createdAt":"<ts>","reactions":[]}}
-      # reply to a message hidden from one member
+      # reply to a message older than one member's floor
       SNOOPY <- {"type":"MessageReceived","message":{"id":"<id3>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"reply hidden","createdAt":"<ts>","replyToId":"<id1>","reactions":[],"repliedMessage":{"id":"<id1>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"first","createdAt":"<ts>","reactions":[]}}}
       CHARLIE <- {"type":"MessageReceived","message":{"id":"<id3>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"reply hidden","createdAt":"<ts>","replyToId":"<id1>","reactions":[],"repliedMessage":{"id":"<id1>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"first","createdAt":"<ts>","reactions":[]}}}
-      LUCY <- {"type":"MessageReceived","message":{"id":"<id3>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"reply hidden","createdAt":"<ts>","reactions":[]}}
+      LUCY <- {"type":"MessageReceived","message":{"id":"<id3>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"reply hidden","createdAt":"<ts>","replyToId":"<id1>","reactions":[],"repliedMessage":{"id":"<id1>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"first","createdAt":"<ts>","reactions":[]}}}
       # send after clear
       SNOOPY <- {"type":"MessageReceived","message":{"id":"<id4>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"third","createdAt":"<ts>","reactions":[]}}
       CHARLIE <- {"type":"MessageReceived","message":{"id":"<id4>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"third","createdAt":"<ts>","reactions":[]}}
@@ -244,7 +244,7 @@ class WsEventWireIT {
       # pin a reply
       SNOOPY <- {"type":"MessagePinned","messageId":"<id3>","roomId":"<ROOM>","pinnedBy":"<SNOOPY>","timestamp":"<ts>","message":{"id":"<id3>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"reply hidden","createdAt":"<ts>","replyToId":"<id1>","reactions":[],"repliedMessage":{"id":"<id1>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"first","createdAt":"<ts>","reactions":[]}},"systemEventId":"<id6>","systemEventCreatedAt":"<ts>"}
       CHARLIE <- {"type":"MessagePinned","messageId":"<id3>","roomId":"<ROOM>","pinnedBy":"<SNOOPY>","timestamp":"<ts>","message":{"id":"<id3>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"reply hidden","createdAt":"<ts>","replyToId":"<id1>","reactions":[],"repliedMessage":{"id":"<id1>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"first","createdAt":"<ts>","reactions":[]}},"systemEventId":"<id6>","systemEventCreatedAt":"<ts>"}
-      LUCY <- {"type":"MessagePinned","messageId":"<id3>","roomId":"<ROOM>","pinnedBy":"<SNOOPY>","timestamp":"<ts>","message":{"id":"<id3>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"reply hidden","createdAt":"<ts>","reactions":[]},"systemEventId":"<id6>","systemEventCreatedAt":"<ts>"}
+      LUCY <- {"type":"MessagePinned","messageId":"<id3>","roomId":"<ROOM>","pinnedBy":"<SNOOPY>","timestamp":"<ts>","message":{"id":"<id3>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"reply hidden","createdAt":"<ts>","replyToId":"<id1>","reactions":[],"repliedMessage":{"id":"<id1>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"first","createdAt":"<ts>","reactions":[]}},"systemEventId":"<id6>","systemEventCreatedAt":"<ts>"}
       # unpin
       SNOOPY <- {"type":"MessageUnpinned","messageId":"<id3>","roomId":"<ROOM>","unpinnedBy":"<SNOOPY>","timestamp":"<ts>","systemEventId":"<id7>","systemEventCreatedAt":"<ts>"}
       CHARLIE <- {"type":"MessageUnpinned","messageId":"<id3>","roomId":"<ROOM>","unpinnedBy":"<SNOOPY>","timestamp":"<ts>","systemEventId":"<id7>","systemEventCreatedAt":"<ts>"}
@@ -252,6 +252,7 @@ class WsEventWireIT {
       # edit
       SNOOPY <- {"type":"MessageEdited","messageId":"<id2>","roomId":"<ROOM>","text":"second edited","editedAt":"<ts>"}
       CHARLIE <- {"type":"MessageEdited","messageId":"<id2>","roomId":"<ROOM>","text":"second edited","editedAt":"<ts>"}
+      LUCY <- {"type":"MessageEdited","messageId":"<id2>","roomId":"<ROOM>","text":"second edited","editedAt":"<ts>"}
       # pin plain
       SNOOPY <- {"type":"MessagePinned","messageId":"<id4>","roomId":"<ROOM>","pinnedBy":"<SNOOPY>","timestamp":"<ts>","message":{"id":"<id4>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"third","createdAt":"<ts>","reactions":[]},"systemEventId":"<id8>","systemEventCreatedAt":"<ts>"}
       CHARLIE <- {"type":"MessagePinned","messageId":"<id4>","roomId":"<ROOM>","pinnedBy":"<SNOOPY>","timestamp":"<ts>","message":{"id":"<id4>","roomId":"<ROOM>","senderId":"<SNOOPY>","text":"third","createdAt":"<ts>","reactions":[]},"systemEventId":"<id8>","systemEventCreatedAt":"<ts>"}
@@ -279,6 +280,7 @@ class WsEventWireIT {
       # delete
       SNOOPY <- {"type":"MessageDeleted","messageId":"<id2>","roomId":"<ROOM>","deletedBy":"<SNOOPY>","deletedAt":"<ts>"}
       CHARLIE <- {"type":"MessageDeleted","messageId":"<id2>","roomId":"<ROOM>","deletedBy":"<SNOOPY>","deletedAt":"<ts>"}
+      LUCY <- {"type":"MessageDeleted","messageId":"<id2>","roomId":"<ROOM>","deletedBy":"<SNOOPY>","deletedAt":"<ts>"}
       # delete a pinned message
       SNOOPY <- {"type":"MessageDeleted","messageId":"<id4>","roomId":"<ROOM>","deletedBy":"<SNOOPY>","deletedAt":"<ts>"}
       SNOOPY <- {"type":"MessageUnpinned","messageId":"<id4>","roomId":"<ROOM>","unpinnedBy":"<SNOOPY>","timestamp":"<ts>","systemEventId":"<id10>","systemEventCreatedAt":"<ts>"}

@@ -321,8 +321,8 @@ class InboxApiIT {
     }
 
     @Test
-    @DisplayName("An original hidden by cleared history is not exploded")
-    void hiddenOriginalNotExploded() throws Exception {
+    @DisplayName("An original older than the cleared history is still exploded")
+    void originalBeforeClearedHistoryExploded() throws Exception {
       String original = message(otherId, T1);
       String reply = reply(meId, T3, original);
       clearHistoryAt(T2);
@@ -330,8 +330,8 @@ class InboxApiIT {
       JsonNode msg = conversation().get("lastItem").get("message");
 
       assertEquals(reply, msg.get("id").asText());
-      assertFalse(msg.has("replyToId"));
-      assertFalse(msg.has("repliedMessage"));
+      assertEquals(original, msg.get("replyToId").asText());
+      assertEquals(original, msg.get("repliedMessage").get("id").asText());
     }
 
     @Test
