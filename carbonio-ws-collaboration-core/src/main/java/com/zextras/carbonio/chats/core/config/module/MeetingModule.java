@@ -32,12 +32,15 @@ import com.zextras.carbonio.chats.core.repository.MeetingRepository;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import com.zextras.carbonio.chats.core.repository.impl.EbeanMeetingRepository;
 import com.zextras.carbonio.chats.core.repository.impl.EbeanParticipantRepository;
+import com.zextras.carbonio.chats.core.service.MediaDiagnosticsService;
 import com.zextras.carbonio.chats.core.service.MeetingService;
 import com.zextras.carbonio.chats.core.service.ParticipantService;
+import com.zextras.carbonio.chats.core.service.impl.MediaDiagnosticsServiceImpl;
 import com.zextras.carbonio.chats.core.service.impl.MeetingServiceImpl;
 import com.zextras.carbonio.chats.core.service.impl.ParticipantServiceImpl;
 import com.zextras.carbonio.chats.core.service.impl.StaleParticipantCleanupJob;
 import com.zextras.carbonio.chats.core.service.impl.VideoServerPresence;
+import com.zextras.carbonio.chats.core.web.api.MediaDiagnosticsBodyLimitFilter;
 import com.zextras.carbonio.chats.core.web.api.MeetingsApiServiceImpl;
 import com.zextras.carbonio.chats.core.web.api.VideoServerWebhookApi;
 import java.net.http.HttpClient;
@@ -66,6 +69,8 @@ public class MeetingModule extends AbstractModule {
     bind(VideoServerWebhookApi.class);
     bind(VideoServerPresence.class);
     bind(StaleParticipantCleanupJob.class);
+    bind(MediaDiagnosticsService.class).to(MediaDiagnosticsServiceImpl.class);
+    bind(MediaDiagnosticsBodyLimitFilter.class);
   }
 
   protected Class<? extends MeetingsApiService> meetingsApiService() {

@@ -944,6 +944,37 @@ paths:
           $ref: "#/components/responses/404NotFoundResponse"
         424:
           $ref: "#/components/responses/424VideoServerFailedDependencyResponse"
+  /meetings/{meetingId}/media/diagnostics:
+    post:
+      tags:
+        - Meetings
+      summary: Sends the client-side media diagnostics of the current user for the meeting
+      description: |
+        A batch of the client's videoserver (LiveKit client) events, written to the server log at
+        INFO, one line per event: `media-diag meeting=<id> user=<id> ts=<ts> kind=<kind>
+        data=<compact JSON>`, without control characters and cut at 2 KiB. Nothing is stored, no
+        event is sent and nothing is echoed back. The caller must be a participant of the meeting,
+        or have stopped being one in the last 10 minutes (leave, kick, presence removal or meeting
+        stop, as seen by the server instance that handles the call), else 404. At most 64 KiB and
+        200 events per call, else 413; at most one call per second per user, else 429.
+      operationId: sendMediaDiagnostics
+      parameters:
+        - $ref: '#/components/parameters/pathMeetingId'
+      requestBody:
+        $ref: '#/components/requestBodies/SendMediaDiagnosticsRequest'
+      responses:
+        204:
+          $ref: '#/components/responses/204MediaDiagnosticsResponse'
+        400:
+          $ref: '#/components/responses/400BadRequestResponse'
+        401:
+          $ref: '#/components/responses/401UnauthorizedResponse'
+        404:
+          $ref: '#/components/responses/404NotFoundResponse'
+        413:
+          $ref: '#/components/responses/413PayloadTooLargeResponse'
+        429:
+          $ref: '#/components/responses/429TooManyRequestsResponse'
   /meetings/{meetingId}/audio:
     put:
       tags:
@@ -1366,6 +1397,13 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/KickParticipant'
+    SendMediaDiagnosticsRequest:
+      description: client-side media events of the current user for the meeting
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MediaDiagnostics'
   responses:
     200HealthStatusResponse:
       description: General status of the service and its dependencies
@@ -1576,6 +1614,8 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/MediaConnection'
+    204MediaDiagnosticsResponse:
+      description: The media diagnostics were logged
     204UpdateQueuedUserResponse:
       description: The queued user was updated successfully
     204DeleteMeetingResponse:
@@ -1626,6 +1666,8 @@ components:
         this like any other previewer-down state and may retry later.
     424VideoServerFailedDependencyResponse:
       description: Failed Dependency, the videoserver is not available
+    429TooManyRequestsResponse:
+      description: Too many requests from the current user, retry later
     502BadGatewayResponse:
       description: The service was unavailable
   schemas:
@@ -2230,6 +2272,35 @@ components:
           type: string
           description: access token for the meeting's media room, valid for 5 minutes to connect
       required: [path, token]
+    MediaDiagnostics:
+      type: object
+      description: a batch of client-side media events, at most 200
+      properties:
+        events:
+          type: array
+          description: the events, oldest first
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/MediaDiagnosticEvent'
+      required: [events]
+    MediaDiagnosticEvent:
+      type: object
+      description: one client-side media event
+      properties:
+        ts:
+          type: integer
+          format: int64
+          description: when the event happened on the client, in epoch milliseconds
+        kind:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: the kind of event
+        data:
+          type: object
+          additionalProperties: true
+          description: the details of the event, any JSON object
+      required: [ts, kind]
     AudioStreamSettings:
       type: object
       description: a moderator mute; the only accepted body is enabled false with another participant

@@ -1442,4 +1442,125 @@ class ParticipantServiceImplTest {
                   permanentMeetingId, UserPrincipal.create(user1Id).queueId(user1Queue1)));
     }
   }
+
+  @Nested
+  @DisplayName("Current or recent participant tests")
+  class CurrentOrRecentParticipantTests {
+
+    private final Instant removalTime = Instant.parse("2026-12-15T09:00:00Z");
+
+    private void at(Instant instant) {
+      when(clock.millis()).thenReturn(instant.toEpochMilli());
+    }
+
+    private void meetingGone() {
+      when(meetingService.getMeetingEntity(permanentMeetingId)).thenReturn(Optional.empty());
+    }
+
+    private void check(UUID userId) {
+      participantService.validateCurrentOrRecentParticipant(
+          permanentMeetingId, UserPrincipal.create(userId));
+    }
+
+    @Test
+    @DisplayName("A participant of the meeting passes")
+    void participant_passes() {
+      when(meetingService.getMeetingEntity(permanentMeetingId))
+          .thenReturn(Optional.of(permanentMeeting));
+
+      assertDoesNotThrow(() -> check(user2Id));
+    }
+
+    @Test
+    @DisplayName("A room member who is not a participant is not found")
+    void notAParticipant_isNotFound() {
+      when(meetingService.getMeetingEntity(permanentMeetingId))
+          .thenReturn(Optional.of(permanentMeeting));
+
+      assertThrows(NotFoundException.class, () -> check(user3Id));
+    }
+
+    @Test
+    @DisplayName("A meeting that does not exist is not found")
+    void missingMeeting_isNotFound() {
+      meetingGone();
+
+      assertThrows(NotFoundException.class, () -> check(user2Id));
+    }
+
+    @Test
+    @DisplayName("A participant who left passes for ten minutes, then is not found")
+    void leftParticipant_passesForTenMinutes() {
+      at(removalTime);
+      UserPrincipal currentUser = UserPrincipal.create(user4Id).queueId(user4Queue1);
+      when(meetingService.getMeetingEntity(permanentMeetingId))
+          .thenReturn(Optional.of(permanentMeeting));
+      when(roomService.getRoomAndValidateUser(roomId, currentUser, false)).thenReturn(room);
+      when(participantRepository.getByMeetingId(permanentMeetingId.toString()))
+          .thenReturn(List.of(participant2Session1));
+      participantService.removeMeetingParticipant(permanentMeetingId, currentUser);
+      meetingGone();
+
+      at(removalTime.plus(ParticipantServiceImpl.RECENT_PARTICIPANT_TIME).minusMillis(1));
+      assertDoesNotThrow(() -> check(user4Id));
+      at(removalTime.plus(ParticipantServiceImpl.RECENT_PARTICIPANT_TIME));
+      assertThrows(NotFoundException.class, () -> check(user4Id));
+    }
+
+    @Test
+    @DisplayName("A kicked participant passes")
+    void kickedParticipant_passes() {
+      at(removalTime);
+      UserPrincipal moderator = UserPrincipal.create(user1Id).queueId(user1Queue1);
+      when(meetingService.getMeetingEntity(permanentMeetingId))
+          .thenReturn(Optional.of(permanentMeeting));
+      when(roomService.getRoomAndValidateUser(roomId, moderator, true)).thenReturn(room);
+      when(participantRepository.getByMeetingId(permanentMeetingId.toString()))
+          .thenReturn(List.of(participant1Session1, participant2Session1));
+      participantService.kickMeetingParticipant(permanentMeetingId, user4Id, moderator);
+      meetingGone();
+
+      assertDoesNotThrow(() -> check(user4Id));
+    }
+
+    @Test
+    @DisplayName("A participant removed by the videoserver presence passes, one kept does not")
+    void presenceRemoval_passesOnlyWhenRemoved() {
+      at(removalTime);
+      OffsetDateTime notJoinedAfter = OffsetDateTime.parse("2026-12-15T08:59:00Z");
+      when(roomService.getRoom(roomId)).thenReturn(Optional.of(room));
+      when(participantRepository.getByMeetingId(permanentMeetingId.toString()))
+          .thenReturn(List.of(participant1Session1));
+      when(participantRepository.removeUnlessJoinedAfter(
+              permanentMeetingId.toString(), user4Id.toString(), notJoinedAfter))
+          .thenReturn(true);
+      when(participantRepository.removeUnlessJoinedAfter(
+              permanentMeetingId.toString(), user2Id.toString(), notJoinedAfter))
+          .thenReturn(false);
+      participantService.removeDisconnectedParticipant(
+          permanentMeeting, user4Id.toString(), notJoinedAfter);
+      participantService.removeDisconnectedParticipant(
+          permanentMeeting, user2Id.toString(), notJoinedAfter);
+      meetingGone();
+
+      assertDoesNotThrow(() -> check(user4Id));
+      assertThrows(NotFoundException.class, () -> check(user2Id));
+    }
+
+    @Test
+    @DisplayName("Every participant of a stopped meeting passes")
+    void stoppedMeetingParticipants_pass() {
+      at(removalTime);
+      when(participantRepository.getByMeetingId(permanentMeetingId.toString()))
+          .thenReturn(List.of(participant1Session1, participant2Session1));
+
+      participantService.clear(permanentMeetingId);
+      meetingGone();
+
+      verify(participantRepository).clear(permanentMeetingId.toString());
+      assertDoesNotThrow(() -> check(user1Id));
+      assertDoesNotThrow(() -> check(user2Id));
+      assertThrows(NotFoundException.class, () -> check(user3Id));
+    }
+  }
 }

@@ -5,10 +5,12 @@
 package com.zextras.carbonio.chats.core.web.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -24,14 +26,18 @@ import com.zextras.carbonio.chats.core.exception.UnauthorizedException;
 import com.zextras.carbonio.chats.core.exception.VideoServerException;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerConnection;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerMonitor;
+import com.zextras.carbonio.chats.core.service.MediaDiagnosticsService;
 import com.zextras.carbonio.chats.core.service.MeetingService;
 import com.zextras.carbonio.chats.core.service.ParticipantService;
 import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
 import com.zextras.carbonio.chats.model.MediaConnectionDto;
+import com.zextras.carbonio.chats.model.MediaDiagnosticEventDto;
+import com.zextras.carbonio.chats.model.MediaDiagnosticsDto;
 import com.zextras.carbonio.chats.model.NewMeetingDataDto;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 import jakarta.ws.rs.core.SecurityContext;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -46,6 +52,7 @@ class MeetingsApiServiceImplTest {
   private final ParticipantService participantService;
   private final SecurityContext securityContext;
   private final VideoServerMonitor videoServerMonitor;
+  private final MediaDiagnosticsService mediaDiagnosticsService;
   private UUID user1Id;
   private UUID roomId;
   private UUID meetingId;
@@ -56,8 +63,10 @@ class MeetingsApiServiceImplTest {
     this.meetingService = mock(MeetingService.class);
     this.participantService = mock(ParticipantService.class);
     this.videoServerMonitor = mock(VideoServerMonitor.class);
+    this.mediaDiagnosticsService = mock(MediaDiagnosticsService.class);
     this.meetingsApiService =
-        new MeetingsApiServiceImpl(meetingService, participantService, videoServerMonitor);
+        new MeetingsApiServiceImpl(
+            meetingService, participantService, videoServerMonitor, mediaDiagnosticsService);
   }
 
   @BeforeEach
@@ -263,5 +272,32 @@ class MeetingsApiServiceImplTest {
     assertThrows(
         NotFoundException.class,
         () -> meetingsApiService.getMediaConnection(meetingId, securityContext));
+  }
+
+  @Test
+  void sendMediaDiagnostics_logsThemAndAnswersNoContent() throws Exception {
+    when(securityContext.getUserPrincipal()).thenReturn(user1);
+    MediaDiagnosticsDto diagnostics =
+        MediaDiagnosticsDto.create()
+            .events(List.of(MediaDiagnosticEventDto.create().ts(1L).kind("disconnected")));
+
+    Response response =
+        meetingsApiService.sendMediaDiagnostics(meetingId, diagnostics, securityContext);
+
+    assertEquals(Status.NO_CONTENT.getStatusCode(), response.getStatus());
+    assertNull(response.getEntity());
+    verify(mediaDiagnosticsService).log(meetingId, diagnostics, user1);
+  }
+
+  @Test
+  void sendMediaDiagnostics_withoutAUser_isUnauthorized() {
+    when(securityContext.getUserPrincipal()).thenReturn(null);
+
+    assertThrows(
+        UnauthorizedException.class,
+        () ->
+            meetingsApiService.sendMediaDiagnostics(
+                meetingId, MediaDiagnosticsDto.create(), securityContext));
+    verifyNoInteractions(mediaDiagnosticsService);
   }
 }

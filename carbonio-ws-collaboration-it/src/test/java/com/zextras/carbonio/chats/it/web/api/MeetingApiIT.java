@@ -12,6 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,8 +24,11 @@ import com.zextras.carbonio.chats.core.data.entity.Meeting;
 import com.zextras.carbonio.chats.core.data.entity.Participant;
 import com.zextras.carbonio.chats.core.data.entity.Room;
 import com.zextras.carbonio.chats.core.data.type.MeetingType;
+import com.zextras.carbonio.chats.core.logging.ChatsLogger;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
+import com.zextras.carbonio.chats.core.service.impl.ParticipantServiceImpl;
 import com.zextras.carbonio.chats.it.annotations.ApiIntegrationTest;
+import com.zextras.carbonio.chats.it.config.AppClock;
 import com.zextras.carbonio.chats.it.entity.ParticipantBuilder;
 import com.zextras.carbonio.chats.it.tools.ResteasyRequestDispatcher;
 import com.zextras.carbonio.chats.it.tools.VideoServerMockServer;
@@ -41,6 +47,8 @@ import com.zextras.carbonio.chats.model.ParticipantDto;
 import com.zextras.carbonio.chats.model.RoomTypeDto;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -48,13 +56,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.jboss.resteasy.mock.MockHttpResponse;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockserver.model.HttpRequest;
 import org.mockserver.verify.VerificationTimes;
+import org.slf4j.LoggerFactory;
 
 @ApiIntegrationTest
 class MeetingApiIT {
@@ -2141,6 +2155,228 @@ class MeetingApiIT {
       MockHttpResponse response = dispatcher.get(url(meetingId), user1Token);
 
       assertEquals(424, response.getStatus());
+    }
+  }
+
+  @Nested
+  @DisplayName("Media diagnostics tests")
+  class MediaDiagnosticsTests {
+
+    private static Instant fixedTime = Instant.now();
+    private ListAppender<ILoggingEvent> logs;
+
+    private String url(UUID meetingId) {
+      return String.format("/meetings/%s/media/diagnostics", meetingId);
+    }
+
+    @BeforeEach
+    void nextHourAndCaptureLogs() {
+      fixedTime = fixedTime.plus(Duration.ofHours(1));
+      ((AppClock) clock).fixTimeAt(fixedTime);
+      logs = new ListAppender<>();
+      logs.start();
+      ((Logger) LoggerFactory.getLogger(ChatsLogger.class)).addAppender(logs);
+    }
+
+    @AfterEach
+    void releaseTimeAndLogs() {
+      ((Logger) LoggerFactory.getLogger(ChatsLogger.class)).detachAppender(logs);
+      ((AppClock) clock).removeFixTime();
+    }
+
+    private UUID generateMeeting() {
+      integrationTestUtils.generateAndSaveRoom(
+          Room.create()
+              .id(room1Id.toString())
+              .type(RoomTypeDto.GROUP)
+              .name("name")
+              .description("description"),
+          List.of(
+              RoomMemberField.create().id(user1Id).owner(true),
+              RoomMemberField.create().id(user2Id),
+              RoomMemberField.create().id(user3Id)));
+      return meetingTestUtils.generateAndSaveActiveMeeting(
+          room1Id,
+          List.of(
+              ParticipantBuilder.create(user1Id, user1Queue),
+              ParticipantBuilder.create(user2Id, user2Queue)));
+    }
+
+    private static String events(int count) {
+      StringBuilder body = new StringBuilder("{\"events\":[");
+      for (int i = 0; i < count; i++) {
+        body.append(i == 0 ? "" : ",")
+            .append("{\"ts\":")
+            .append(1765789200000L + i)
+            .append(",\"kind\":\"tick\",\"data\":{\"n\":")
+            .append(i)
+            .append("}}");
+      }
+      return body.append("]}").toString();
+    }
+
+    private MockHttpResponse send(UUID meetingId, String body, String token) throws Exception {
+      return dispatcher.post(url(meetingId), body, token);
+    }
+
+    private List<String> loggedLines(UUID meetingId) {
+      return logs.list.stream()
+          .map(ILoggingEvent::getFormattedMessage)
+          .filter(line -> line.startsWith("media-diag meeting=" + meetingId + " "))
+          .toList();
+    }
+
+    @Test
+    @DisplayName("A participant's events are logged one line each, and nothing comes back")
+    void sendMediaDiagnostics_testOk() throws Exception {
+      UUID meetingId = generateMeeting();
+
+      MockHttpResponse response =
+          send(
+              meetingId,
+              "{\"events\":[{\"ts\":1765789200000,\"kind\":\"disconnected\",\"data\":"
+                  + "{\"reason\":\"SIGNAL_CLOSE\",\"attempt\":2}},"
+                  + "{\"ts\":1765789200500,\"kind\":\"reconnected\"}]}",
+              user1Token);
+
+      assertEquals(204, response.getStatus());
+      assertEquals(0, response.getOutput().length);
+      assertEquals(
+          List.of(
+              "media-diag meeting="
+                  + meetingId
+                  + " user="
+                  + user1Id
+                  + " ts=1765789200000 kind=disconnected"
+                  + " data={\"reason\":\"SIGNAL_CLOSE\",\"attempt\":2}",
+              "media-diag meeting="
+                  + meetingId
+                  + " user="
+                  + user1Id
+                  + " ts=1765789200500 kind=reconnected data={}"),
+          loggedLines(meetingId));
+    }
+
+    @Test
+    @DisplayName("A participant who left is accepted for ten minutes, then not found")
+    void sendMediaDiagnostics_testOkRecentlyLeftParticipant() throws Exception {
+      UUID meetingId = generateMeeting();
+      assertEquals(
+          204,
+          dispatcher
+              .post(
+                  String.format("/meetings/%s/leave", meetingId),
+                  (String) null,
+                  Map.of("queue-id", user2Queue),
+                  user2Token)
+              .getStatus());
+
+      assertEquals(204, send(meetingId, events(1), user2Token).getStatus());
+
+      ((AppClock) clock).fixTimeAt(fixedTime.plus(ParticipantServiceImpl.RECENT_PARTICIPANT_TIME));
+      assertEquals(404, send(meetingId, events(1), user2Token).getStatus());
+      assertEquals(1, loggedLines(meetingId).size());
+    }
+
+    @Test
+    @DisplayName("A room member who is not a participant gets 404, nothing is logged")
+    void sendMediaDiagnostics_testErrorNotAParticipant() throws Exception {
+      UUID meetingId = generateMeeting();
+
+      assertEquals(
+          404,
+          send(
+                  meetingId,
+                  events(1),
+                  MockedAccount.getAccount(MockedAccountType.LUCY_VAN_PELT).getToken())
+              .getStatus());
+      assertTrue(loggedLines(meetingId).isEmpty());
+    }
+
+    @Test
+    @DisplayName("A meeting that does not exist gets 404")
+    void sendMediaDiagnostics_testErrorMeetingNotExists() throws Exception {
+      assertEquals(404, send(UUID.randomUUID(), events(1), user1Token).getStatus());
+    }
+
+    @Test
+    @DisplayName("Without authentication it is 401")
+    void sendMediaDiagnostics_testErrorUnauthenticated() throws Exception {
+      UUID meetingId = generateMeeting();
+
+      assertEquals(401, send(meetingId, events(1), null).getStatus());
+      assertTrue(loggedLines(meetingId).isEmpty());
+    }
+
+    @Test
+    @DisplayName("A body over 64 KiB is 413, nothing is logged")
+    void sendMediaDiagnostics_testErrorBodyTooLarge() throws Exception {
+      UUID meetingId = generateMeeting();
+      String padding = "x".repeat(64 * 1024);
+      String body =
+          "{\"events\":[{\"ts\":1,\"kind\":\"big\",\"data\":{\"p\":\"" + padding + "\"}}]}";
+
+      assertEquals(413, send(meetingId, body, user1Token).getStatus());
+      assertTrue(loggedLines(meetingId).isEmpty());
+      assertEquals(204, send(meetingId, events(1), user1Token).getStatus());
+    }
+
+    @Test
+    @DisplayName("More than 200 events are 413, 200 are accepted")
+    void sendMediaDiagnostics_testErrorTooManyEvents() throws Exception {
+      UUID meetingId = generateMeeting();
+
+      assertEquals(413, send(meetingId, events(201), user1Token).getStatus());
+      assertTrue(loggedLines(meetingId).isEmpty());
+      assertEquals(204, send(meetingId, events(200), user1Token).getStatus());
+      assertEquals(200, loggedLines(meetingId).size());
+    }
+
+    @Test
+    @DisplayName("A second call within a second is 429, one a second later is accepted")
+    void sendMediaDiagnostics_testErrorTooManyRequests() throws Exception {
+      UUID meetingId = generateMeeting();
+
+      assertEquals(204, send(meetingId, events(1), user1Token).getStatus());
+      assertEquals(429, send(meetingId, events(1), user1Token).getStatus());
+      assertEquals(204, send(meetingId, events(1), user2Token).getStatus());
+      ((AppClock) clock).fixTimeAt(fixedTime.plusSeconds(1));
+      assertEquals(204, send(meetingId, events(1), user1Token).getStatus());
+      assertEquals(3, loggedLines(meetingId).size());
+    }
+
+    record MalformedBody(String problem, String body) {
+
+      @Override
+      public String toString() {
+        return problem;
+      }
+    }
+
+    static Stream<MalformedBody> malformedBodies() {
+      return Stream.of(
+          new MalformedBody("not JSON", "not json"),
+          new MalformedBody("no events", "{}"),
+          new MalformedBody("no event in the list", "{\"events\":[]}"),
+          new MalformedBody("events not a list", "{\"events\":\"x\"}"),
+          new MalformedBody("no time", "{\"events\":[{\"kind\":\"noTime\"}]}"),
+          new MalformedBody("no kind", "{\"events\":[{\"ts\":1}]}"),
+          new MalformedBody("empty kind", "{\"events\":[{\"ts\":1,\"kind\":\"\"}]}"),
+          new MalformedBody(
+              "kind over 64 characters",
+              "{\"events\":[{\"ts\":1,\"kind\":\"" + "k".repeat(65) + "\"}]}"),
+          new MalformedBody(
+              "data not an object", "{\"events\":[{\"ts\":1,\"kind\":\"k\",\"data\":\"text\"}]}"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("malformedBodies")
+    @DisplayName("A malformed body is 400, nothing is logged")
+    void sendMediaDiagnostics_testErrorMalformed(MalformedBody malformed) throws Exception {
+      UUID meetingId = generateMeeting();
+
+      assertEquals(400, send(meetingId, malformed.body(), user1Token).getStatus());
+      assertTrue(loggedLines(meetingId).isEmpty());
     }
   }
 }
