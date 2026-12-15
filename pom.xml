@@ -66,7 +66,7 @@ SPDX-License-Identifier: AGPL-3.0-only
         <!-- Storages -->
         <storages-sdk.version>0.0.16</storages-sdk.version>
         <!-- Previewer -->
-        <preview-sdk.version>3.1.13-1</preview-sdk.version>
+        <preview-sdk.version>4.1.9</preview-sdk.version>
         <!-- Vavr: was a transitive dependency of the old carbonio-preview-sdk (not depended on by
              the new REST SDK), but io.vavr.control.Option/Try are used directly across this
              codebase, so it must now be declared explicitly. -->
