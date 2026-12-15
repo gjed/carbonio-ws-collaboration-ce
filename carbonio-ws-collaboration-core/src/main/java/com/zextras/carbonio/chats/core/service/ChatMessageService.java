@@ -67,8 +67,8 @@ public interface ChatMessageService {
    *
    * @return the created message, or the message of the first request on a duplicate
    * @throws com.zextras.carbonio.chats.core.exception.NotFoundException "Room 'x'" (no reply) or
-   *     "Room 'x' not found" if the room does not exist; "Message 'x' not found" if the reply target
-   *     is missing or in another room
+   *     "Room 'x' not found" if the room does not exist; "Message 'x' not found" if the reply
+   *     target is missing or in another room
    * @throws com.zextras.carbonio.chats.core.exception.ForbiddenException if the sender is not a
    *     member of the room
    * @throws com.zextras.carbonio.chats.core.exception.ConflictException if the first request with
@@ -256,8 +256,8 @@ public interface ChatMessageService {
 
   /**
    * Sets the reaction a user has on a message and broadcasts the change to every room member
-   * (nothing when it is unchanged). A user has a single reaction per message: it is
-   * created, replaced when the emoji differs, or left untouched when it is the same.
+   * (nothing when it is unchanged). A user has a single reaction per message: it is created,
+   * replaced when the emoji differs, or left untouched when it is the same.
    *
    * @param roomId room identifier the message must belong to
    * @param messageId message identifier
@@ -392,8 +392,8 @@ public interface ChatMessageService {
   VisibilityFloor getVisibilityFloor(String roomId, String userId);
 
   /**
-   * Validates that a reply target is in the room, checking the membership first. The user's
-   * cleared history does not apply: a member can reply to any message of the room.
+   * Validates that a reply target is in the room, checking the membership first. The user's cleared
+   * history does not apply: a member can reply to any message of the room.
    *
    * @throws com.zextras.carbonio.chats.core.exception.NotFoundException if the room does not exist
    *     or the target is missing or in another room

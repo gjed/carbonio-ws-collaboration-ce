@@ -471,7 +471,7 @@ class VisibilityIT {
           }
         }
         assertNotNull(reply);
-          assertEquals(m1, reply.get("replyToId").asText());
+        assertEquals(m1, reply.get("replyToId").asText());
       }
     }
 
