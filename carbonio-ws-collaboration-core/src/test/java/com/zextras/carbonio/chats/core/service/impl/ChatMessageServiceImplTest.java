@@ -1429,15 +1429,16 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("An upload with a tempId to a missing room is NotFound \"Room '<id>'\"")
+    @DisplayName("An upload with a tempId to a missing room is NotFound \"Room '<id>' not found\"")
     void withTempId_missingRoom_notFound() {
       givenMissingRoom();
 
       NotFoundException exception =
           assertThrows(NotFoundException.class, () -> upload(null, null, null, "t-1"));
 
-      assertEquals(String.format("Room '%s'", ROOM_ID), exception.getDebugInfo());
-      assertEquals(String.format("Not Found - Room '%s'", ROOM_ID), exception.getMessage());
+      assertEquals(String.format("Room '%s' not found", ROOM_ID), exception.getDebugInfo());
+      assertEquals(
+          String.format("Not Found - Room '%s' not found", ROOM_ID), exception.getMessage());
       verifyNoInteractions(messageSendDedupRepository, attachmentService, messageSentListener);
     }
 
@@ -2518,7 +2519,7 @@ class ChatMessageServiceImplTest {
 
     @Test
     @DisplayName("Reply target at or before the caller's cleared-at is exploded")
-    void reply_belowClearedAt_notExploded() {
+    void reply_belowClearedAt_exploded() {
       OffsetDateTime t = OffsetDateTime.parse("2026-01-01T12:00:00Z");
       OffsetDateTime clearedAt = t.plusSeconds(3);
       givenFloor(clearedAt);

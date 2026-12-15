@@ -265,10 +265,12 @@ public class ChatMessageServiceImpl implements ChatMessageService {
       @Nullable String tempId,
       UserPrincipal sender) {
     String dedupTempId = sendTempId(tempId);
-    if (replyToId != null) {
+    if (dedupTempId == null && replyToId == null) {
+      roomAccess.requireMember(UUID.fromString(roomId), sender);
+    } else if (replyToId != null) {
       validateReplyTarget(roomId, sender.getId(), replyToId);
     } else {
-      roomAccess.requireMember(UUID.fromString(roomId), sender);
+      getVisibilityFloor(roomId, sender.getId());
     }
     String messageId = UUID.randomUUID().toString();
     if (dedupTempId != null) {
