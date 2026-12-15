@@ -6,7 +6,7 @@
 userManagementRest = "1.4.12"
 storages = "0.0.16"
 previewRest = "2.0.2-1"
-vavr = "0.11.0"
+vavr = "1.1.0"
 retrofit = "2.12.0"
 javaxAnnotation = "1.3.2"
 httpmime = "4.5.14"

@@ -342,8 +342,8 @@ List of third-party dependencies grouped by their license type.
         * Okio (com.squareup.okio:okio:2.8.0 - https://github.com/square/okio/)
         * Reflections (org.reflections:reflections:0.10.2 - http://github.com/ronmamo/reflections)
         * Retrofit (com.squareup.retrofit2:retrofit:2.12.0 - https://github.com/square/retrofit)
-        * Vavr (io.vavr:vavr:0.11.0 - https://vavr.io)
-        * Vavr Match (io.vavr:vavr-match:0.11.0 - https://vavr.io)
+        * Vavr (io.vavr:vavr:1.1.0 - https://vavr.io)
+        * Vavr Match (io.vavr:vavr-match:1.0.0 - https://vavr.io)
 
     The MIT License:
 

@@ -70,7 +70,7 @@ SPDX-License-Identifier: AGPL-3.0-only
         <!-- Vavr: was a transitive dependency of the old carbonio-preview-sdk (not depended on by
              the new REST SDK), but io.vavr.control.Option/Try are used directly across this
              codebase, so it must now be declared explicitly. -->
-        <io.vavr.version>0.11.0</io.vavr.version>
+        <io.vavr.version>1.1.0</io.vavr.version>
         <!-- Jetty -->
         <org.eclipse.jetty.version>12.1.16</org.eclipse.jetty.version>
         <!-- Guice -->
