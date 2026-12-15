@@ -1507,9 +1507,8 @@ class ChatMessageServiceImplTest {
     private final OffsetDateTime createdAt = OffsetDateTime.parse("2026-10-30T09:59:00Z");
 
     private void editStores() {
-      when(
-              messageWriteRepository.editMessage(
-                  MESSAGE_ID, ROOM_ID, USER_ID, "new text", Duration.ofMinutes(10)))
+      when(messageWriteRepository.editMessage(
+              MESSAGE_ID, ROOM_ID, USER_ID, "new text", Duration.ofMinutes(10)))
           .thenReturn(
               new EditResult(EditStatus.EDITED, MESSAGE_ID, "new text", editedAt, createdAt));
     }
@@ -1623,7 +1622,8 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("an editor without carbonioWscMessageEditTimeLimit gets a zero limit, like the web client")
+    @DisplayName(
+        "an editor without carbonioWscMessageEditTimeLimit gets a zero limit, like the web client")
     void missingAttribute_zeroLimit() {
       editRejected(EditStatus.EXPIRED);
       UserPrincipal noLimits = UserPrincipal.create(user.getUUID());
@@ -1668,7 +1668,8 @@ class ChatMessageServiceImplTest {
     @Test
     @DisplayName("deleteMessage leaves the attachment file of the deleted message in place")
     void keepsAttachmentFile() {
-      when(messageWriteRepository.deleteMessage(MESSAGE_ID, ROOM_ID, USER_ID, Duration.ofMinutes(15)))
+      when(messageWriteRepository.deleteMessage(
+              MESSAGE_ID, ROOM_ID, USER_ID, Duration.ofMinutes(15)))
           .thenReturn(
               new DeleteResult(
                   DeleteStatus.DELETED, MESSAGE_ID, newId(), deletedAt, createdAt, null));
@@ -1704,7 +1705,9 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("a deleter without carbonioWscMessageDeleteTimeLimit gets a zero limit, like the web client")
+    @DisplayName(
+        "a deleter without carbonioWscMessageDeleteTimeLimit gets a zero limit, like the web"
+            + " client")
     void missingAttribute_zeroLimit() {
       deleteRejected(DeleteStatus.EXPIRED);
       UserPrincipal noLimits = UserPrincipal.create(user.getUUID());
@@ -1726,7 +1729,8 @@ class ChatMessageServiceImplTest {
                   Map.of(CarbonioAttribute.WSC_MESSAGE_DELETE_TIME_LIMIT.getValue(), "1h"));
 
       assertThrows(
-          ForbiddenException.class, () -> chatMessageService.deleteMessage(ROOM_ID, MESSAGE_ID, guest));
+          ForbiddenException.class,
+          () -> chatMessageService.deleteMessage(ROOM_ID, MESSAGE_ID, guest));
       verify(messageWriteRepository)
           .deleteMessage(MESSAGE_ID, ROOM_ID, USER_ID, Duration.ofMinutes(10));
     }
@@ -1844,7 +1848,8 @@ class ChatMessageServiceImplTest {
       OffsetDateTime messageCreatedAt = OffsetDateTime.parse("2026-10-30T09:00:00Z");
       List<String> members = List.of(USER_ID, newId());
       when(subscriptionRepository.getUserIdsByRoomId(ROOM_ID)).thenReturn(members);
-      when(messageWriteRepository.deleteMessage(MESSAGE_ID, ROOM_ID, USER_ID, Duration.ofMinutes(15)))
+      when(messageWriteRepository.deleteMessage(
+              MESSAGE_ID, ROOM_ID, USER_ID, Duration.ofMinutes(15)))
           .thenReturn(
               new DeleteResult(
                   DeleteStatus.DELETED,
@@ -1885,7 +1890,8 @@ class ChatMessageServiceImplTest {
       OffsetDateTime messageCreatedAt = OffsetDateTime.parse("2026-10-30T09:00:00Z");
       List<String> members = List.of(USER_ID, newId());
       when(subscriptionRepository.getUserIdsByRoomId(ROOM_ID)).thenReturn(members);
-      when(messageWriteRepository.deleteMessage(MESSAGE_ID, ROOM_ID, USER_ID, Duration.ofMinutes(15)))
+      when(messageWriteRepository.deleteMessage(
+              MESSAGE_ID, ROOM_ID, USER_ID, Duration.ofMinutes(15)))
           .thenReturn(
               new DeleteResult(
                   DeleteStatus.DELETED,

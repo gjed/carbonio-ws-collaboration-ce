@@ -141,8 +141,7 @@ class MessageTimeLimitIT {
 
   private void assertForbidden(MockHttpResponse response, String expectedText) throws Exception {
     assertEquals(403, response.getStatus(), response.getContentAsString());
-    assertTrue(
-        response.getContentAsString().contains(expectedText), response.getContentAsString());
+    assertTrue(response.getContentAsString().contains(expectedText), response.getContentAsString());
   }
 
   @Test

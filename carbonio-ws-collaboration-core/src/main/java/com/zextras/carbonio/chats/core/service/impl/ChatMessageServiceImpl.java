@@ -321,7 +321,9 @@ public class ChatMessageServiceImpl implements ChatMessageService {
             editor.getId(),
             newText,
             timeLimit(
-                editor, CarbonioAttribute.WSC_MESSAGE_EDIT_TIME_LIMIT, GUEST_MESSAGE_EDIT_TIME_LIMIT));
+                editor,
+                CarbonioAttribute.WSC_MESSAGE_EDIT_TIME_LIMIT,
+                GUEST_MESSAGE_EDIT_TIME_LIMIT));
     switch (edited.status()) {
       case NOT_ALLOWED ->
           throw new ForbiddenException("Not a room member, not the sender, or message is deleted");
