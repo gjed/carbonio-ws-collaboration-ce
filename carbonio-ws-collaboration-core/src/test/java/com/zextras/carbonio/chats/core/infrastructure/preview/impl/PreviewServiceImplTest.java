@@ -7,7 +7,7 @@ package com.zextras.carbonio.chats.core.infrastructure.preview.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -21,7 +21,6 @@ import com.zextras.carbonio.chats.core.data.entity.FileMetadataBuilder;
 import com.zextras.carbonio.chats.core.data.entity.Room;
 import com.zextras.carbonio.chats.core.data.entity.Subscription;
 import com.zextras.carbonio.chats.core.data.model.FileResponse;
-import com.zextras.carbonio.chats.core.data.model.VisibilityFloor;
 import com.zextras.carbonio.chats.core.data.type.FileMetadataType;
 import com.zextras.carbonio.chats.core.data.type.RoomType;
 import com.zextras.carbonio.chats.core.exception.ForbiddenException;
@@ -32,7 +31,6 @@ import com.zextras.carbonio.chats.core.exception.VideoPreviewTooLargeException;
 import com.zextras.carbonio.chats.core.exception.VideoPreviewUnsupportedException;
 import com.zextras.carbonio.chats.core.infrastructure.preview.PreviewService;
 import com.zextras.carbonio.chats.core.repository.FileMetadataRepository;
-import com.zextras.carbonio.chats.core.repository.MessageRepository;
 import com.zextras.carbonio.chats.core.service.RoomAccess;
 import com.zextras.carbonio.chats.core.service.impl.AttachmentAccessValidator;
 import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
@@ -74,11 +72,9 @@ class PreviewServiceImplTest {
     when(this.appConfig.get(Long.class, ConfigName.MAX_VIDEO_SIZE_PREVIEW_IN_MB))
         .thenReturn(Optional.of(100_000L));
     this.roomAccess = mock(RoomAccess.class);
-    when(roomAccess.getVisibilityFloor(anyString(), anyString()))
-        .thenReturn(new VisibilityFloor(null));
     this.previewService =
         new PreviewServiceImpl(
-            new AttachmentAccessValidator(roomAccess, mock(MessageRepository.class)),
+            new AttachmentAccessValidator(roomAccess),
             fileMetadataRepository,
             previewClient,
             appConfig);
@@ -532,8 +528,9 @@ class PreviewServiceImplTest {
             .build();
     when(fileMetadataRepository.getById(fileId.toString()))
         .thenReturn(Optional.of(expectedMetadata));
-    when(roomAccess.getVisibilityFloor(room1.getId(), currentUser.getId()))
-        .thenThrow(new ForbiddenException());
+    doThrow(new ForbiddenException())
+        .when(roomAccess)
+        .requireMember(UUID.fromString(room1.getId()), currentUser);
 
     assertThrows(
         ForbiddenException.class,

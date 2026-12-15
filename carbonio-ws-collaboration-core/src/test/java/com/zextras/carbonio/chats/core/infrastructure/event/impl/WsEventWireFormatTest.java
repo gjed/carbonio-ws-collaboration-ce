@@ -21,7 +21,6 @@ import com.zextras.carbonio.async.model.RoomCreated;
 import com.zextras.carbonio.chats.core.annotations.UnitTest;
 import com.zextras.carbonio.chats.core.config.JacksonConfig;
 import com.zextras.carbonio.chats.core.infrastructure.messaging.MessageReceivedBroadcaster;
-import com.zextras.carbonio.chats.core.repository.RoomUserSettingsRepository;
 import com.zextras.carbonio.chats.core.repository.SubscriptionRepository;
 import com.zextras.carbonio.chats.core.service.RoomAccess;
 import com.zextras.carbonio.chats.core.service.presence.PresenceBroadcaster;
@@ -47,8 +46,6 @@ class WsEventWireFormatTest {
   private final List<String> publishedPerRecipient = new ArrayList<>();
   private final EventDispatcherRabbitMq dispatcher;
   private final SubscriptionRepository subscriptionRepository = mock(SubscriptionRepository.class);
-  private final RoomUserSettingsRepository settingsRepository =
-      mock(RoomUserSettingsRepository.class);
   private final MessageReceivedBroadcaster broadcaster;
 
   WsEventWireFormatTest() throws Exception {
@@ -66,8 +63,7 @@ class WsEventWireFormatTest {
         .when(channel)
         .basicPublish(anyString(), anyString(), any(), any(byte[].class));
     dispatcher = new EventDispatcherRabbitMq(connection, objectMapper);
-    broadcaster =
-        new MessageReceivedBroadcaster(subscriptionRepository, settingsRepository, dispatcher);
+    broadcaster = new MessageReceivedBroadcaster(subscriptionRepository, dispatcher);
   }
 
   private List<String> published() {
@@ -121,7 +117,6 @@ class WsEventWireFormatTest {
   @Test
   void messageReceived_replyQuotedForEveryone() throws Exception {
     when(subscriptionRepository.getUserIdsByRoomId(ROOM)).thenReturn(List.of("u1", "u2"));
-    when(settingsRepository.getUserIdsClearedAtOrAfter(ROOM, T)).thenReturn(List.of());
 
     broadcaster.broadcast(ROOM, reply("m", T), "tmp");
 
@@ -135,9 +130,8 @@ class WsEventWireFormatTest {
   }
 
   @Test
-  void messageReceived_replySplitBetweenQuotedAndUnquotedRecipients() throws Exception {
+  void messageReceived_replyQuotedAlsoForRecipientsWhoClearedTheirHistory() throws Exception {
     when(subscriptionRepository.getUserIdsByRoomId(ROOM)).thenReturn(List.of("early", "cleared"));
-    when(settingsRepository.getUserIdsClearedAtOrAfter(ROOM, T)).thenReturn(List.of("cleared"));
 
     broadcaster.broadcast(ROOM, reply("m", T), "tmp");
 
@@ -146,7 +140,7 @@ class WsEventWireFormatTest {
             "early <-"
                 + " {\"type\":\"MessageReceived\",\"message\":{\"id\":\"m\",\"roomId\":\"room\",\"senderId\":\"a\",\"text\":\"t\",\"createdAt\":\"2026-01-02T10:00:00Z\",\"replyToId\":\"orig\",\"reactions\":[],\"repliedMessage\":{\"id\":\"orig\",\"roomId\":\"room\",\"senderId\":\"a\",\"text\":\"quoted\",\"createdAt\":\"2026-01-01T10:00:00Z\",\"reactions\":[]}},\"tempId\":\"tmp\"}",
             "cleared <-"
-                + " {\"type\":\"MessageReceived\",\"message\":{\"id\":\"m\",\"roomId\":\"room\",\"senderId\":\"a\",\"text\":\"t\",\"createdAt\":\"2026-01-02T10:00:00Z\",\"reactions\":[]},\"tempId\":\"tmp\"}"),
+                + " {\"type\":\"MessageReceived\",\"message\":{\"id\":\"m\",\"roomId\":\"room\",\"senderId\":\"a\",\"text\":\"t\",\"createdAt\":\"2026-01-02T10:00:00Z\",\"replyToId\":\"orig\",\"reactions\":[],\"repliedMessage\":{\"id\":\"orig\",\"roomId\":\"room\",\"senderId\":\"a\",\"text\":\"quoted\",\"createdAt\":\"2026-01-01T10:00:00Z\",\"reactions\":[]}},\"tempId\":\"tmp\"}"),
         published());
   }
 

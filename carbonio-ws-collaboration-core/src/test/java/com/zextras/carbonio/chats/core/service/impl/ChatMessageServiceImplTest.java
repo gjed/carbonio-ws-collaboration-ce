@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -98,7 +99,6 @@ import java.io.InputStream;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -340,18 +340,19 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("Throws NotFound and removes nothing when the message is at or below the floor")
+    @DisplayName("Removes the reaction even when the message is at or below the floor")
     void belowVisibilityFloor() {
       OffsetDateTime floor = OffsetDateTime.parse("2026-01-01T10:00:00Z");
+      Removed stored = new Removed("👍", OffsetDateTime.parse("2026-01-02T10:00:00Z"), null);
       when(subscriptionRepository.getMembership(ROOM_ID, USER_ID))
           .thenReturn(Optional.of(new Membership(false, floor)));
       when(messageRepository.getById(MESSAGE_ID))
           .thenReturn(Optional.of(message(MESSAGE_ID, floor)));
+      when(reactionRepository.remove(MESSAGE_ID, USER_ID)).thenReturn(Optional.of(stored));
 
-      assertThrows(
-          NotFoundException.class,
-          () -> chatMessageService.removeReaction(ROOM_ID, MESSAGE_ID, USER_ID));
-      verify(reactionRepository, never()).remove(any(), any());
+      assertEquals(
+          Optional.of(stored.withMessageCreatedAt(floor)),
+          chatMessageService.removeReaction(ROOM_ID, MESSAGE_ID, USER_ID));
     }
   }
 
@@ -663,14 +664,12 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("reply target at or before cleared_at is NotFound, after it is accepted")
+    @DisplayName("reply target is accepted at, before and after cleared_at")
     void replyTarget() {
       clearedAt(clearedAt);
       when(messageRepository.getById(MESSAGE_ID))
           .thenReturn(Optional.of(message(MESSAGE_ID, clearedAt)));
-      assertThrows(
-          NotFoundException.class,
-          () -> chatMessageService.validateReplyTarget(ROOM_ID, USER_ID, MESSAGE_ID));
+      chatMessageService.validateReplyTarget(ROOM_ID, USER_ID, MESSAGE_ID);
 
       when(messageRepository.getById(MESSAGE_ID))
           .thenReturn(Optional.of(message(MESSAGE_ID, clearedAt.plusNanos(1000))));
@@ -690,15 +689,29 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("pin of a message at or before cleared_at is NotFound")
+    @DisplayName("pin of a message at or before cleared_at is accepted")
     void pinBelowFloor() {
+      OffsetDateTime pinnedAt = OffsetDateTime.parse("2026-10-30T10:00:00Z");
       clearedAt(clearedAt);
-      when(messageRepository.getById(MESSAGE_ID))
-          .thenReturn(Optional.of(message(MESSAGE_ID, clearedAt)));
-      assertThrows(
-          NotFoundException.class,
-          () -> chatMessageService.pinMessage(ROOM_ID, MESSAGE_ID, USER_ID));
-      verify(pinRepository, never()).pin(any(), any(), any());
+      Message message = message(MESSAGE_ID, clearedAt);
+      when(messageRepository.getById(MESSAGE_ID)).thenReturn(Optional.of(message));
+      when(pinRepository.pin(ROOM_ID, MESSAGE_ID, USER_ID))
+          .thenReturn(
+              Optional.of(MessagePin.create(ROOM_ID, MESSAGE_ID, USER_ID).pinnedAt(pinnedAt)));
+      SystemEvent stubbed =
+          SystemEvent.create()
+              .id("stored-event")
+              .roomId(ROOM_ID)
+              .type("MESSAGE_PINNED")
+              .actorId(USER_ID)
+              .createdAt(pinnedAt);
+      when(systemEventRepository.insertAt(any(SystemEvent.class), eq(pinnedAt)))
+          .thenReturn(stubbed);
+
+      PinResult returned = chatMessageService.pinMessage(ROOM_ID, MESSAGE_ID, USER_ID);
+
+      assertSame(message, returned.message());
+      verify(pinRepository).pin(ROOM_ID, MESSAGE_ID, USER_ID);
     }
   }
 
@@ -1416,16 +1429,15 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("An upload with a tempId to a missing room is NotFound \"Room '<id>' not found\"")
+    @DisplayName("An upload with a tempId to a missing room is NotFound \"Room '<id>'\"")
     void withTempId_missingRoom_notFound() {
       givenMissingRoom();
 
       NotFoundException exception =
           assertThrows(NotFoundException.class, () -> upload(null, null, null, "t-1"));
 
-      assertEquals(String.format("Room '%s' not found", ROOM_ID), exception.getDebugInfo());
-      assertEquals(
-          String.format("Not Found - Room '%s' not found", ROOM_ID), exception.getMessage());
+      assertEquals(String.format("Room '%s'", ROOM_ID), exception.getDebugInfo());
+      assertEquals(String.format("Not Found - Room '%s'", ROOM_ID), exception.getMessage());
       verifyNoInteractions(messageSendDedupRepository, attachmentService, messageSentListener);
     }
 
@@ -1443,19 +1455,22 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("A reply target at or before the cleared history is NotFound before the claim")
-    void replyTargetBelowFloor_notFoundBeforeClaim() {
+    @DisplayName("A reply target at or before the cleared history is accepted and claimed")
+    void replyTargetBelowFloor_accepted() {
       OffsetDateTime clearedAt = OffsetDateTime.parse("2026-01-01T10:00:00Z");
       givenFloor(clearedAt);
       when(messageRepository.getById("reply-id"))
           .thenReturn(Optional.of(message("reply-id", clearedAt)));
+      when(messageSendDedupRepository.claim(eq(ROOM_ID), eq(USER_ID), eq("t-1"), anyString()))
+          .thenReturn(new MessageSendDedupRepository.Claim(true, null));
+      when(attachmentService.addAttachment(
+              any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
+          .thenAnswer(invocation -> createdMessage(invocation.getArgument(9), ""));
 
-      assertRejected(
-          NotFoundException.class,
-          "Message 'reply-id' not found",
-          () -> upload(null, "reply-id", null, "t-1"));
+      upload(null, "reply-id", null, "t-1");
 
-      verifyNoInteractions(messageSendDedupRepository, attachmentService, messageSentListener);
+      verify(messageSendDedupRepository).claim(eq(ROOM_ID), eq(USER_ID), eq("t-1"), anyString());
+      verifyAddAttachment(null, "reply-id", null, "t-1");
     }
 
     @Test
@@ -1482,11 +1497,10 @@ class ChatMessageServiceImplTest {
     private final OffsetDateTime editedAt = OffsetDateTime.parse("2026-10-30T10:00:00Z");
     private final OffsetDateTime createdAt = OffsetDateTime.parse("2026-10-30T09:59:00Z");
 
-    private void editStores(boolean pinned) {
+    private void editStores() {
       when(messageWriteRepository.editMessage(MESSAGE_ID, ROOM_ID, USER_ID, "new text"))
           .thenReturn(
-              new EditResult(
-                  EditStatus.EDITED, MESSAGE_ID, "new text", editedAt, createdAt, pinned));
+              new EditResult(EditStatus.EDITED, MESSAGE_ID, "new text", editedAt, createdAt));
     }
 
     private void editRejected(EditStatus status) {
@@ -1497,7 +1511,7 @@ class ChatMessageServiceImplTest {
     @Test
     @DisplayName("editMessage notifies the message-sent listeners with the new text")
     void notifiesMessageSentListeners() {
-      editStores(false);
+      editStores();
 
       Message edited = chatMessageService.editMessage(ROOM_ID, MESSAGE_ID, user, "new text");
 
@@ -1513,16 +1527,17 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("editMessage broadcasts MessageEdited to the members who can see the message")
-    void broadcastsToMembersWhoCanAccess() throws Exception {
-      editStores(false);
+    @DisplayName("editMessage broadcasts MessageEdited to every room member")
+    void broadcastsToAllMembers() throws Exception {
+      List<String> members = List.of(USER_ID, newId());
+      when(subscriptionRepository.getUserIdsByRoomId(ROOM_ID)).thenReturn(members);
+      editStores();
 
       chatMessageService.editMessage(ROOM_ID, MESSAGE_ID, user, "new text");
 
       ArgumentCaptor<WsEvent> json = ArgumentCaptor.forClass(WsEvent.class);
-      verify(messageReceivedBroadcaster)
-          .broadcastToMembersWhoCanAccess(eq(ROOM_ID), eq(createdAt), json.capture());
-      verifyNoInteractions(eventDispatcher);
+      verify(eventDispatcher).sendWsEvent(eq(members), json.capture());
+      verifyNoInteractions(messageReceivedBroadcaster);
       JsonNode event = objectMapper.valueToTree(json.getValue());
       assertEquals("MessageEdited", event.get("type").asText());
       assertEquals(MESSAGE_ID, event.get("messageId").asText());
@@ -1533,28 +1548,12 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("editMessage of the room pin broadcasts MessageEdited to every room member")
-    void pinned_broadcastsToAllMembers() throws Exception {
-      List<String> members = List.of(USER_ID, newId());
-      when(subscriptionRepository.getUserIdsByRoomId(ROOM_ID)).thenReturn(members);
-      editStores(true);
-
-      chatMessageService.editMessage(ROOM_ID, MESSAGE_ID, user, "new text");
-
-      ArgumentCaptor<WsEvent> json = ArgumentCaptor.forClass(WsEvent.class);
-      verify(eventDispatcher).sendWsEvent(eq(members), json.capture());
-      verify(messageReceivedBroadcaster, never())
-          .broadcastToMembersWhoCanAccess(any(), any(), any());
-      assertEquals("MessageEdited", objectMapper.valueToTree(json.getValue()).get("type").asText());
-    }
-
-    @Test
     @DisplayName("editMessage returns the message even when the broadcast fails")
     void broadcastFails_stillEdited() throws Exception {
-      editStores(false);
+      editStores();
       doThrow(new RuntimeException("broker down"))
-          .when(messageReceivedBroadcaster)
-          .broadcastToMembersWhoCanAccess(any(), any(), any());
+          .when(eventDispatcher)
+          .sendWsEvent(anyList(), any());
 
       Message edited = chatMessageService.editMessage(ROOM_ID, MESSAGE_ID, user, "new text");
 
@@ -1589,9 +1588,9 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("NOT_VISIBLE is NotFound \"Message '<id>' not found\"")
-    void notVisible_notFound() {
-      editRejected(EditStatus.NOT_VISIBLE);
+    @DisplayName("NOT_FOUND is NotFound \"Message '<id>' not found\"")
+    void notFound_notFound() {
+      editRejected(EditStatus.NOT_FOUND);
 
       assertRejected(
           NotFoundException.class,
@@ -1640,9 +1639,9 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("NOT_VISIBLE is NotFound \"Message '<id>' not found\"")
-    void notVisible_notFound() {
-      deleteRejected(DeleteStatus.NOT_VISIBLE);
+    @DisplayName("NOT_FOUND is NotFound \"Message '<id>' not found\"")
+    void notFound_notFound() {
+      deleteRejected(DeleteStatus.NOT_FOUND);
 
       assertRejected(
           NotFoundException.class,
@@ -1733,8 +1732,7 @@ class ChatMessageServiceImplTest {
       ArgumentCaptor<TimelineMessageDto> broadcastMessage =
           ArgumentCaptor.forClass(TimelineMessageDto.class);
       verify(messageReceivedBroadcaster)
-          .broadcastWithReplyVisibility(
-              eq(ROOM_ID), broadcastMessage.capture(), eventFactory.capture());
+          .broadcastMessageEvent(eq(ROOM_ID), broadcastMessage.capture(), eventFactory.capture());
       MessagePinned pinned =
           (MessagePinned) eventFactory.getValue().apply(broadcastMessage.getValue());
       assertEquals(MESSAGE_ID, pinned.getMessageId());
@@ -1746,8 +1744,7 @@ class ChatMessageServiceImplTest {
 
     @Test
     @DisplayName(
-        "deleteMessage of the room pin sends MessageDeleted floor-filtered and MessageUnpinned to"
-            + " all members")
+        "deleteMessage of the room pin sends MessageDeleted and MessageUnpinned to all members")
     void deleteMessage_pinned_sendsDeletedThenUnpinned() throws Exception {
       OffsetDateTime unpinnedAt = OffsetDateTime.parse("2026-10-30T10:00:00Z");
       OffsetDateTime deletedAt = OffsetDateTime.parse("2026-10-30T10:00:00.5Z");
@@ -1766,16 +1763,11 @@ class ChatMessageServiceImplTest {
 
       chatMessageService.deleteMessage(ROOM_ID, MESSAGE_ID, user);
 
-      ArgumentCaptor<WsEvent> deletedPayload = ArgumentCaptor.forClass(WsEvent.class);
-      ArgumentCaptor<WsEvent> unpinnedPayload = ArgumentCaptor.forClass(WsEvent.class);
-      InOrder order = inOrder(messageReceivedBroadcaster, eventDispatcher);
-      order
-          .verify(messageReceivedBroadcaster)
-          .broadcastToMembersWhoCanAccess(
-              eq(ROOM_ID), eq(messageCreatedAt), deletedPayload.capture());
-      order.verify(eventDispatcher, times(1)).sendWsEvent(eq(members), unpinnedPayload.capture());
-      JsonNode deleted = objectMapper.valueToTree(deletedPayload.getValue());
-      JsonNode unpinned = objectMapper.valueToTree(unpinnedPayload.getValue());
+      ArgumentCaptor<WsEvent> payloads = ArgumentCaptor.forClass(WsEvent.class);
+      verify(eventDispatcher, times(2)).sendWsEvent(eq(members), payloads.capture());
+      verifyNoInteractions(messageReceivedBroadcaster);
+      JsonNode deleted = objectMapper.valueToTree(payloads.getAllValues().get(0));
+      JsonNode unpinned = objectMapper.valueToTree(payloads.getAllValues().get(1));
       assertEquals("MessageDeleted", deleted.get("type").asText());
       assertEquals(MESSAGE_ID, deleted.get("messageId").asText());
       assertEquals(USER_ID, deleted.get("deletedBy").asText());
@@ -1798,6 +1790,8 @@ class ChatMessageServiceImplTest {
     @DisplayName("deleteMessage of a message that is not the room pin sends only MessageDeleted")
     void deleteMessage_notPinned_sendsOnlyDeleted() throws Exception {
       OffsetDateTime messageCreatedAt = OffsetDateTime.parse("2026-10-30T09:00:00Z");
+      List<String> members = List.of(USER_ID, newId());
+      when(subscriptionRepository.getUserIdsByRoomId(ROOM_ID)).thenReturn(members);
       when(messageWriteRepository.deleteMessage(MESSAGE_ID, ROOM_ID, USER_ID))
           .thenReturn(
               new DeleteResult(
@@ -1811,9 +1805,8 @@ class ChatMessageServiceImplTest {
       chatMessageService.deleteMessage(ROOM_ID, MESSAGE_ID, user);
 
       ArgumentCaptor<WsEvent> payload = ArgumentCaptor.forClass(WsEvent.class);
-      verify(messageReceivedBroadcaster)
-          .broadcastToMembersWhoCanAccess(eq(ROOM_ID), eq(messageCreatedAt), payload.capture());
-      verifyNoInteractions(eventDispatcher);
+      verify(eventDispatcher, times(1)).sendWsEvent(eq(members), payload.capture());
+      verifyNoInteractions(messageReceivedBroadcaster);
       assertEquals(
           "MessageDeleted", objectMapper.valueToTree(payload.getValue()).get("type").asText());
     }
@@ -1824,6 +1817,12 @@ class ChatMessageServiceImplTest {
   class ReactionListenersAndEvents {
 
     private final OffsetDateTime targetCreatedAt = OffsetDateTime.parse("2026-10-30T10:00:00Z");
+    private final List<String> reactionMembers = List.of(USER_ID, newId());
+
+    @BeforeEach
+    void stubMembers() {
+      when(subscriptionRepository.getUserIdsByRoomId(ROOM_ID)).thenReturn(reactionMembers);
+    }
 
     private void targetExists(String messageId) {
       when(messageRepository.getById(messageId))
@@ -1842,9 +1841,8 @@ class ChatMessageServiceImplTest {
 
     private ReactionChanged captureReactionBroadcast() throws Exception {
       ArgumentCaptor<WsEvent> json = ArgumentCaptor.forClass(WsEvent.class);
-      verify(messageReceivedBroadcaster)
-          .broadcastToMembersWhoCanAccess(eq(ROOM_ID), eq(targetCreatedAt), json.capture());
-      verifyNoInteractions(eventDispatcher);
+      verify(eventDispatcher).sendWsEvent(eq(reactionMembers), json.capture());
+      verifyNoInteractions(messageReceivedBroadcaster);
       return (ReactionChanged) json.getValue();
     }
 
@@ -2225,17 +2223,21 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("A message at or before the cleared history is NotFound and nothing is written")
-    void messageBelowFloor_notFound() {
+    @DisplayName("A message at or before the cleared history is forwarded")
+    void messageBelowFloor_forwarded() {
       OffsetDateTime clearedAt = OffsetDateTime.now().plusDays(1);
       givenFloor(clearedAt);
+      whenForwarding()
+          .thenAnswer(
+              invocation -> forwarded(invocation.getArgument(4), invocation.getArgument(5), null));
 
-      assertRejected(
-          NotFoundException.class,
-          String.format("Message '%s' not found", MESSAGE_ID),
-          this::forward);
+      Message forwardedMessage = forward();
 
-      verifyNoInteractions(messageWriteRepository, storagesService);
+      assertEquals(TARGET_ROOM_ID, forwardedMessage.getRoomId());
+      assertEquals(Boolean.TRUE, forwardedMessage.isForwarded());
+      verify(messageWriteRepository)
+          .forwardMessage(
+              eq(ROOM_ID), eq(TARGET_ROOM_ID), eq(USER_ID), eq(MESSAGE_ID), anyString(), any());
     }
 
     @Test
@@ -2515,7 +2517,7 @@ class ChatMessageServiceImplTest {
     }
 
     @Test
-    @DisplayName("Reply target at or before the caller's cleared-at is NOT exploded")
+    @DisplayName("Reply target at or before the caller's cleared-at is exploded")
     void reply_belowClearedAt_notExploded() {
       OffsetDateTime t = OffsetDateTime.parse("2026-01-01T12:00:00Z");
       OffsetDateTime clearedAt = t.plusSeconds(3);
@@ -2530,10 +2532,10 @@ class ChatMessageServiceImplTest {
 
       TimelineView view = latest(50);
 
-      assertEquals(Map.of(), view.context().repliedById());
+      assertEquals(Set.of("orig"), view.context().repliedById().keySet());
       ChatMessageTimelineItemDto item = firstMessageDto(view);
-      assertNull(item.getMessage().getReplyToId());
-      assertNull(item.getMessage().getRepliedMessage());
+      assertEquals("orig", item.getMessage().getReplyToId());
+      assertEquals("original text", item.getMessage().getRepliedMessage().getText());
     }
 
     @Test
@@ -2670,7 +2672,8 @@ class ChatMessageServiceImplTest {
 
     @Test
     @DisplayName(
-        "searchVisibleMessages trims the extra hit, flags hasMore and keeps visible replies")
+        "searchVisibleMessages trims the extra hit, flags hasMore and keeps the reply ids of every"
+            + " resolved quote")
     void search_hasMoreAndVisibleReplyIds() {
       OffsetDateTime clearedAt = OffsetDateTime.parse("2026-01-01T10:00:00Z");
       givenFloor(clearedAt);
@@ -2691,7 +2694,7 @@ class ChatMessageServiceImplTest {
 
       assertEquals(List.of(first, second), page.messages());
       assertTrue(page.hasMore());
-      assertEquals(Set.of("orig-visible"), page.visibleReplyIds());
+      assertEquals(Set.of("orig-visible", "orig-hidden"), page.visibleReplyIds());
       verifyOneMembershipQuery();
     }
   }

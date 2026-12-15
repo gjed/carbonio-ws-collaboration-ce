@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -41,7 +42,6 @@ import com.zextras.carbonio.chats.core.data.model.AttachmentsPage;
 import com.zextras.carbonio.chats.core.data.model.BulkDeleteResult;
 import com.zextras.carbonio.chats.core.data.model.FileContentAndMetadata;
 import com.zextras.carbonio.chats.core.data.model.PaginationFilter;
-import com.zextras.carbonio.chats.core.data.model.VisibilityFloor;
 import com.zextras.carbonio.chats.core.data.type.FileMetadataType;
 import com.zextras.carbonio.chats.core.data.type.RoomType;
 import com.zextras.carbonio.chats.core.exception.BadRequestException;
@@ -95,8 +95,6 @@ public class AttachmentServiceImplTest {
     this.fileMetadataRepository = mock(FileMetadataRepository.class);
     this.storagesService = mock(StoragesService.class);
     this.roomAccess = mock(RoomAccess.class);
-    when(roomAccess.getVisibilityFloor(anyString(), anyString()))
-        .thenReturn(new VisibilityFloor(null));
     this.messageWriteRepository = mock(MessageWriteRepository.class);
     this.messageRepository = mock(MessageRepository.class);
     this.broadcaster = mock(MessageReceivedBroadcaster.class);
@@ -117,7 +115,7 @@ public class AttachmentServiceImplTest {
             new TimelineItemMapper(new JacksonConfig().get()),
             this.objectMapper,
             this.previewClient,
-            new AttachmentAccessValidator(roomAccess, mock(MessageRepository.class)));
+            new AttachmentAccessValidator(roomAccess));
   }
 
   private static UUID user1Id;
@@ -201,7 +199,7 @@ public class AttachmentServiceImplTest {
       assertEquals(file1Id.toString(), attachmentsPagination.attachments().get(0).getId());
       assertEquals(file2Id.toString(), attachmentsPagination.attachments().get(1).getId());
       assertNull(attachmentsPagination.cursor());
-      verify(roomAccess, times(1)).getVisibilityFloor(roomId.toString(), user1Id.toString());
+      verify(roomAccess, times(1)).requireMember(roomId, currentUser);
       verifyNoMoreInteractions(roomAccess);
     }
 
@@ -302,7 +300,7 @@ public class AttachmentServiceImplTest {
                           "created_at",
                           "desc")));
       assertEquals(expectedCursor, attachmentsPagination.cursor());
-      verify(roomAccess, times(1)).getVisibilityFloor(roomId.toString(), user1Id.toString());
+      verify(roomAccess, times(1)).requireMember(roomId, currentUser);
       verifyNoMoreInteractions(roomAccess);
     }
 
@@ -343,7 +341,7 @@ public class AttachmentServiceImplTest {
       assertEquals(1, attachmentsPagination.attachments().size());
       assertEquals(file2Id.toString(), attachmentsPagination.attachments().get(0).getId());
       assertNull(attachmentsPagination.cursor());
-      verify(roomAccess, times(1)).getVisibilityFloor(roomId.toString(), user1Id.toString());
+      verify(roomAccess, times(1)).requireMember(roomId, currentUser);
       verifyNoMoreInteractions(roomAccess);
     }
 
@@ -353,11 +351,12 @@ public class AttachmentServiceImplTest {
             + " 'forbidden' exception")
     void getAttachmentInfoByRoomId_testAuthenticatedUserIsNotARoomMember() {
       UserPrincipal currentUser = UserPrincipal.create(user1Id);
-      when(roomAccess.getVisibilityFloor(roomId.toString(), currentUser.getId()))
-          .thenThrow(
+      doThrow(
               new ForbiddenException(
                   String.format(
-                      "User '%s' is not a member of room '%s'", currentUser.getId(), roomId)));
+                      "User '%s' is not a member of room '%s'", currentUser.getId(), roomId)))
+          .when(roomAccess)
+          .requireMember(roomId, currentUser);
 
       assertThrows(
           ForbiddenException.class,
@@ -365,12 +364,9 @@ public class AttachmentServiceImplTest {
     }
 
     @Test
-    @DisplayName("Applies the visibility floor of the user to the attachment filter")
-    void getAttachmentInfoByRoomId_appliesVisibilityFloor() {
+    @DisplayName("Applies no visibility floor to the attachment filter")
+    void getAttachmentInfoByRoomId_appliesNoVisibilityFloor() {
       UserPrincipal currentUser = UserPrincipal.create(user1Id);
-      OffsetDateTime clearedAt = OffsetDateTime.now().minusDays(1);
-      when(roomAccess.getVisibilityFloor(roomId.toString(), currentUser.getId()))
-          .thenReturn(new VisibilityFloor(clearedAt));
       ArgumentCaptor<AttachmentFilter> captor = ArgumentCaptor.forClass(AttachmentFilter.class);
       when(fileMetadataRepository.getByRoomIdAndType(
               eq(roomId.toString()),
@@ -379,18 +375,20 @@ public class AttachmentServiceImplTest {
               isNull(),
               captor.capture()))
           .thenReturn(List.of());
+      AttachmentFilter filter = AttachmentFilter.create().minSize(1L);
 
-      attachmentService.getAttachmentInfoByRoomId(roomId, 10, null, null, currentUser);
+      attachmentService.getAttachmentInfoByRoomId(roomId, 10, null, filter, currentUser);
 
-      assertEquals(clearedAt, captor.getValue().getVisibleAfter());
+      assertSame(filter, captor.getValue());
+      verify(roomAccess, times(1)).requireMember(roomId, currentUser);
+      verifyNoMoreInteractions(roomAccess);
     }
 
     @Test
     @DisplayName("Re throws the exception if the room was not found")
     void getAttachmentInfoByRoomId_testRoomNotFound() {
       UserPrincipal currentUser = UserPrincipal.create(user1Id);
-      when(roomAccess.getVisibilityFloor(roomId.toString(), currentUser.getId()))
-          .thenThrow(new NotFoundException());
+      doThrow(new NotFoundException()).when(roomAccess).requireMember(roomId, currentUser);
 
       NotFoundException notFoundException =
           assertThrows(
@@ -416,7 +414,7 @@ public class AttachmentServiceImplTest {
       assertNotNull(attachmentsPagination);
       assertEquals(0, attachmentsPagination.attachments().size());
       assertNull(attachmentsPagination.cursor());
-      verify(roomAccess, times(1)).getVisibilityFloor(roomId.toString(), user1Id.toString());
+      verify(roomAccess, times(1)).requireMember(roomId, currentUser);
       verifyNoMoreInteractions(roomAccess);
     }
   }
@@ -456,7 +454,7 @@ public class AttachmentServiceImplTest {
       assertNotNull(attachmentById.getMetadata());
       assertEquals(attachmentUuid.toString(), attachmentById.getMetadata().getId());
       verify(fileMetadataRepository, times(1)).getById(attachmentUuid.toString());
-      verify(roomAccess, times(1)).getVisibilityFloor(roomId.toString(), currentUser.getId());
+      verify(roomAccess, times(1)).requireMember(roomId, currentUser);
       verify(storagesService, times(1))
           .getFileStreamById(attachmentUuid.toString(), user1Id.toString());
       verifyNoMoreInteractions(fileMetadataRepository, roomAccess, storagesService);
@@ -501,15 +499,14 @@ public class AttachmentServiceImplTest {
                       .createdAt(OffsetDateTime.now())
                       .updatedAt(OffsetDateTime.now())
                       .build()));
-      when(roomAccess.getVisibilityFloor(roomId.toString(), currentUser.getId()))
-          .thenThrow(new ForbiddenException());
+      doThrow(new ForbiddenException()).when(roomAccess).requireMember(roomId, currentUser);
 
       assertThrows(
           ForbiddenException.class,
           () -> attachmentService.getAttachmentById(attachmentUuid, currentUser));
 
       verify(fileMetadataRepository, times(1)).getById(attachmentUuid.toString());
-      verify(roomAccess, times(1)).getVisibilityFloor(roomId.toString(), currentUser.getId());
+      verify(roomAccess, times(1)).requireMember(roomId, currentUser);
       verifyNoMoreInteractions(fileMetadataRepository, roomAccess);
       verifyNoInteractions(storagesService);
     }
@@ -533,8 +530,7 @@ public class AttachmentServiceImplTest {
                       .createdAt(OffsetDateTime.now())
                       .updatedAt(OffsetDateTime.now())
                       .build()));
-      when(roomAccess.getVisibilityFloor(roomId.toString(), currentUser.getId()))
-          .thenThrow(new NotFoundException());
+      doThrow(new NotFoundException()).when(roomAccess).requireMember(roomId, currentUser);
 
       NotFoundException notFoundException =
           assertThrows(
@@ -543,7 +539,7 @@ public class AttachmentServiceImplTest {
       assertEquals("Not Found - Not Found", notFoundException.getMessage());
 
       verify(fileMetadataRepository, times(1)).getById(attachmentUuid.toString());
-      verify(roomAccess, times(1)).getVisibilityFloor(roomId.toString(), currentUser.getId());
+      verify(roomAccess, times(1)).requireMember(roomId, currentUser);
       verifyNoMoreInteractions(fileMetadataRepository, roomAccess);
       verifyNoInteractions(storagesService);
     }
@@ -575,7 +571,7 @@ public class AttachmentServiceImplTest {
           () -> attachmentService.getAttachmentById(attachmentUuid, currentUser));
 
       verify(fileMetadataRepository, times(1)).getById(attachmentUuid.toString());
-      verify(roomAccess, times(1)).getVisibilityFloor(roomId.toString(), currentUser.getId());
+      verify(roomAccess, times(1)).requireMember(roomId, currentUser);
       verify(storagesService, times(1))
           .getFileStreamById(attachmentUuid.toString(), user1Id.toString());
       verifyNoMoreInteractions(fileMetadataRepository, roomAccess, storagesService);
@@ -611,7 +607,7 @@ public class AttachmentServiceImplTest {
 
       assertNotNull(attachmentInfo);
       assertEquals(attachmentUuid.toString(), attachmentInfo.getId());
-      verify(roomAccess, times(1)).getVisibilityFloor(roomId.toString(), currentUser.getId());
+      verify(roomAccess, times(1)).requireMember(roomId, currentUser);
       verifyNoMoreInteractions(roomAccess);
     }
 
@@ -650,8 +646,7 @@ public class AttachmentServiceImplTest {
               .build();
       when(fileMetadataRepository.getById(attachmentUuid.toString()))
           .thenReturn(Optional.of(metadata));
-      when(roomAccess.getVisibilityFloor(roomId.toString(), currentUser.getId()))
-          .thenThrow(new ForbiddenException());
+      doThrow(new ForbiddenException()).when(roomAccess).requireMember(roomId, currentUser);
 
       assertThrows(
           ForbiddenException.class,
@@ -677,8 +672,7 @@ public class AttachmentServiceImplTest {
               .build();
       when(fileMetadataRepository.getById(attachmentUuid.toString()))
           .thenReturn(Optional.of(metadata));
-      when(roomAccess.getVisibilityFloor(roomId.toString(), currentUser.getId()))
-          .thenThrow(new NotFoundException());
+      doThrow(new NotFoundException()).when(roomAccess).requireMember(roomId, currentUser);
 
       NotFoundException notFoundException =
           assertThrows(
