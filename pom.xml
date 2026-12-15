@@ -121,7 +121,7 @@ SPDX-License-Identifier: AGPL-3.0-only
         <org.testcontainers.version>2.0.5</org.testcontainers.version>
         <org.testcontainers.junit.jupiter.version>1.21.4</org.testcontainers.junit.jupiter.version>
         <org.testcontainers.postgresql.version>1.21.4</org.testcontainers.postgresql.version>
-        <org.mock-server.version>5.15.0</org.mock-server.version>
+        <org.mock-server.version>9.4.1</org.mock-server.version>
         <org.awaitility.version>4.4.0</org.awaitility.version>
         <!-- Plugins -->
         <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
