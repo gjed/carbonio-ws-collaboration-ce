@@ -466,6 +466,7 @@ The authoritative bounds are in `api.yaml`; a request outside them answers `400`
 | `POST /presence/batch` | At most 100 user ids |
 | `description` (caption) of the attachment upload | At most 8192 characters |
 | `text` of `PUT .../messages/{messageId}/edit` | At most 8192 characters |
+| Age of the message for `PUT .../messages/{messageId}/edit` and `DELETE /rooms/{roomId}/messages/{messageId}` | At most the caller's `carbonioWscMessageEditTimeLimit` / `carbonioWscMessageDeleteTimeLimit` (LDAP duration; missing means no edit or delete; 10 minutes for guests), on the server clock; older answers `403` |
 | `area` of the attachment upload | At most 64 characters |
 | `file` name of the attachment upload | The raw name, or the whole name written as `\uXXXX` escapes; a name that cannot be decoded, or longer than 256 characters once decoded, answers `400` |
 

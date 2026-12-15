@@ -11,6 +11,7 @@ import io.ebean.Database;
 import io.ebean.SqlRow;
 import io.ebean.annotation.Transactional;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
@@ -119,6 +120,7 @@ LEFT JOIN new_msg ON true
           UPDATE chats.message
           SET text = :newText, edited = true, updated_at = clock_timestamp()
           WHERE id = :messageId AND room_id = :roomId AND sender_id = :userId AND deleted = false
+            AND created_at >= clock_timestamp() - :timeLimitMillis * INTERVAL '1 millisecond'
             AND EXISTS (SELECT 1 FROM chats.subscription s
                         WHERE s.room_id = :roomId AND s.user_id = :userId)
           RETURNING id, text, updated_at, created_at
@@ -136,11 +138,21 @@ LEFT JOIN new_msg ON true
           SET deleted = true, deleted_at = ts.t, text = '', updated_at = ts.t
           FROM ts
           WHERE id = :messageId AND room_id = :roomId AND sender_id = :userId AND deleted = false
+            AND created_at >= ts.t - :timeLimitMillis * INTERVAL '1 millisecond'
             AND EXISTS (SELECT 1 FROM chats.subscription s
                         WHERE s.room_id = :roomId AND s.user_id = :userId)
           RETURNING id, attachment_id, deleted_at, created_at
       )
       SELECT id, attachment_id, deleted_at, created_at FROM del_msg
+      """;
+
+  private static final String OWN_LIVE_MESSAGE_OF_MEMBER_SQL =
+      """
+      SELECT 1
+      FROM chats.message m
+      WHERE m.id = :messageId AND m.room_id = :roomId AND m.sender_id = :userId AND m.deleted = false
+        AND EXISTS (SELECT 1 FROM chats.subscription s
+                    WHERE s.room_id = :roomId AND s.user_id = :userId)
       """;
 
   private static final String MEMBER_AND_MESSAGE_NOT_IN_ROOM_SQL =
@@ -299,12 +311,14 @@ LEFT JOIN file_meta ON true
   }
 
   @Override
-  public EditResult editMessage(String messageId, String roomId, String userId, String newText) {
+  public EditResult editMessage(
+      String messageId, String roomId, String userId, String newText, Duration timeLimit) {
     return db.sqlQuery(EDIT_SQL)
         .setParameter("roomId", roomId)
         .setParameter("userId", userId)
         .setParameter("messageId", messageId)
         .setParameter("newText", newText)
+        .setParameter("timeLimitMillis", timeLimit.toMillis())
         .findOneOrEmpty()
         .map(
             row ->
@@ -315,26 +329,35 @@ LEFT JOIN file_meta ON true
                     toOffsetDateTime(row.getTimestamp("updated_at")),
                     toOffsetDateTime(row.getTimestamp("created_at"))))
         .orElseGet(
-            () ->
-                EditResult.rejected(
-                    isMemberAndMessageNotInRoom(messageId, roomId, userId)
-                        ? EditStatus.NOT_FOUND
-                        : EditStatus.NOT_ALLOWED));
+            () -> {
+              if (isMemberAndMessageNotInRoom(messageId, roomId, userId)) {
+                return EditResult.rejected(EditStatus.NOT_FOUND);
+              }
+              return EditResult.rejected(
+                  isOwnLiveMessageOfMember(messageId, roomId, userId)
+                      ? EditStatus.EXPIRED
+                      : EditStatus.NOT_ALLOWED);
+            });
   }
 
   @Override
   @Transactional
-  public DeleteResult deleteMessage(String messageId, String roomId, String userId) {
+  public DeleteResult deleteMessage(
+      String messageId, String roomId, String userId, Duration timeLimit) {
     Optional<SqlRow> deleted =
         db.sqlQuery(DELETE_SQL)
             .setParameter("roomId", roomId)
             .setParameter("userId", userId)
             .setParameter("messageId", messageId)
+            .setParameter("timeLimitMillis", timeLimit.toMillis())
             .findOneOrEmpty();
     if (deleted.isEmpty()) {
+      if (isMemberAndMessageNotInRoom(messageId, roomId, userId)) {
+        return DeleteResult.rejected(DeleteStatus.NOT_FOUND);
+      }
       return DeleteResult.rejected(
-          isMemberAndMessageNotInRoom(messageId, roomId, userId)
-              ? DeleteStatus.NOT_FOUND
+          isOwnLiveMessageOfMember(messageId, roomId, userId)
+              ? DeleteStatus.EXPIRED
               : DeleteStatus.NOT_ALLOWED);
     }
     Unpinned unpinned =
@@ -394,6 +417,15 @@ LEFT JOIN file_meta ON true
         row.getString("attachment_mime"),
         row.getLong("attachment_size"),
         row.getString("attachment_area"));
+  }
+
+  private boolean isOwnLiveMessageOfMember(String messageId, String roomId, String userId) {
+    return db.sqlQuery(OWN_LIVE_MESSAGE_OF_MEMBER_SQL)
+        .setParameter("roomId", roomId)
+        .setParameter("userId", userId)
+        .setParameter("messageId", messageId)
+        .findOneOrEmpty()
+        .isPresent();
   }
 
   private boolean isMemberAndMessageNotInRoom(String messageId, String roomId, String userId) {

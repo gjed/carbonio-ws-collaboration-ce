@@ -44,6 +44,10 @@ what breaks for a 1.6.x client. It is the change log of 2.0.0 until the first re
   - Edit and delete of a message unknown to a member answer `404` (was `403`).
   - Cursor ids (`beforeId`, `afterId`, `aroundId`, search `beforeId`) at or below the caller's floor are
     treated as unknown ids.
+- **Edit and delete time limits**: `PUT .../messages/{messageId}/edit` and `DELETE /rooms/{roomId}/messages/{messageId}`
+  answer `403` when the message is older than the caller's `carbonioWscMessageEditTimeLimit` or
+  `carbonioWscMessageDeleteTimeLimit` (10 minutes for guests), the limits the 1.x web client applied on its
+  side. `DELETE /attachments/{fileId}` has no time limit.
 
 ### Changes against earlier 2.0.0 development builds
 

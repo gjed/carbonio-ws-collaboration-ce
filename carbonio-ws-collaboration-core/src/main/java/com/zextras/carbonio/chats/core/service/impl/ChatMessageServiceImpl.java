@@ -32,7 +32,9 @@ import com.zextras.carbonio.chats.core.data.model.TimelineItem;
 import com.zextras.carbonio.chats.core.data.model.TimelinePage;
 import com.zextras.carbonio.chats.core.data.model.TimelineView;
 import com.zextras.carbonio.chats.core.data.model.VisibilityFloor;
+import com.zextras.carbonio.chats.core.data.type.CarbonioAttribute;
 import com.zextras.carbonio.chats.core.data.type.FileMetadataType;
+import com.zextras.carbonio.chats.core.data.type.UserType;
 import com.zextras.carbonio.chats.core.exception.BadRequestException;
 import com.zextras.carbonio.chats.core.exception.ConflictException;
 import com.zextras.carbonio.chats.core.exception.ForbiddenException;
@@ -65,6 +67,7 @@ import com.zextras.carbonio.chats.model.TimelineMessageDto;
 import io.ebean.annotation.Transactional;
 import jakarta.annotation.Nullable;
 import java.io.InputStream;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -79,6 +82,10 @@ import java.util.stream.Collectors;
 
 @Singleton
 public class ChatMessageServiceImpl implements ChatMessageService {
+
+  // Same fixed limits the web client applies to guests, who have no account attributes there.
+  static final Duration GUEST_MESSAGE_EDIT_TIME_LIMIT = Duration.ofMinutes(10);
+  static final Duration GUEST_MESSAGE_DELETE_TIME_LIMIT = Duration.ofMinutes(10);
 
   private static final String NOT_A_MEMBER_TO_SEND = "Not a room member or message ID conflict";
   private static final String REPLY_TARGET_NOT_FOUND = "Reply target not found";
@@ -308,12 +315,21 @@ public class ChatMessageServiceImpl implements ChatMessageService {
   public Message editMessage(
       String roomId, String messageId, UserPrincipal editor, String newText) {
     MessageWriteRepository.EditResult edited =
-        messageWriteRepository.editMessage(messageId, roomId, editor.getId(), newText);
+        messageWriteRepository.editMessage(
+            messageId,
+            roomId,
+            editor.getId(),
+            newText,
+            timeLimit(
+                editor, CarbonioAttribute.WSC_MESSAGE_EDIT_TIME_LIMIT, GUEST_MESSAGE_EDIT_TIME_LIMIT));
     switch (edited.status()) {
       case NOT_ALLOWED ->
           throw new ForbiddenException("Not a room member, not the sender, or message is deleted");
       case NOT_FOUND ->
           throw new NotFoundException(String.format("Message '%s' not found", messageId));
+      case EXPIRED ->
+          throw new ForbiddenException(
+              String.format("The time limit to edit message '%s' has expired", messageId));
       case EDITED -> {}
     }
     try {
@@ -338,16 +354,33 @@ public class ChatMessageServiceImpl implements ChatMessageService {
         .updatedAt(edited.updatedAt());
   }
 
+  private static Duration timeLimit(
+      UserPrincipal user, CarbonioAttribute attribute, Duration guestLimit) {
+    return UserType.GUEST.equals(user.getUserType())
+        ? guestLimit
+        : user.getDurationLimit(attribute, Duration.ZERO);
+  }
+
   @Override
   public void deleteMessage(String roomId, String messageId, UserPrincipal deleter) {
     MessageWriteRepository.DeleteResult deleted =
-        messageWriteRepository.deleteMessage(messageId, roomId, deleter.getId());
+        messageWriteRepository.deleteMessage(
+            messageId,
+            roomId,
+            deleter.getId(),
+            timeLimit(
+                deleter,
+                CarbonioAttribute.WSC_MESSAGE_DELETE_TIME_LIMIT,
+                GUEST_MESSAGE_DELETE_TIME_LIMIT));
     switch (deleted.status()) {
       case NOT_ALLOWED ->
           throw new ForbiddenException(
               "Not a room member, not the sender, or message already deleted");
       case NOT_FOUND ->
           throw new NotFoundException(String.format("Message '%s' not found", messageId));
+      case EXPIRED ->
+          throw new ForbiddenException(
+              String.format("The time limit to delete message '%s' has expired", messageId));
       case DELETED -> {}
     }
     try {

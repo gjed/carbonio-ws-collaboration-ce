@@ -650,6 +650,10 @@ paths:
         - Rooms
       summary: Edit a message
       operationId: editMessage
+      description: >
+        Only the sender can edit, while the message is not older than the caller's
+        `carbonioWscMessageEditTimeLimit` (10 minutes for guests; no limit set means no edit).
+        Answers 403 once the time limit has expired.
       parameters:
         - $ref: '#/components/parameters/pathRoomId'
         - $ref: '#/components/parameters/pathMessageId'
@@ -677,6 +681,11 @@ paths:
         - Rooms
       summary: Delete a message
       operationId: deleteMessage
+      description: >
+        Only the sender can delete, while the message is not older than the caller's
+        `carbonioWscMessageDeleteTimeLimit` (10 minutes for guests; no limit set means no delete).
+        Answers 403 once the time limit has expired. Deleting an own attachment with
+        `DELETE /attachments/{fileId}` has no time limit.
       parameters:
         - $ref: '#/components/parameters/pathRoomId'
         - $ref: '#/components/parameters/pathMessageId'

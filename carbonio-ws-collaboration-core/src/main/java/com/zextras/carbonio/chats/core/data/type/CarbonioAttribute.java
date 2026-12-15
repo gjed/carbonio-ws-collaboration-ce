@@ -6,6 +6,8 @@ package com.zextras.carbonio.chats.core.data.type;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public enum CarbonioAttribute {
   FEATURE_WSC_ENABLED("carbonioFeatureWscEnabled"),
@@ -22,6 +24,8 @@ public enum CarbonioAttribute {
   WSC_MESSAGE_DELETE_TIME_LIMIT("carbonioWscMessageDeleteTimeLimit"),
   WSC_SHOW_USERS_PRESENCE("carbonioWscShowUsersPresence"),
   WSC_SHOW_MESSAGE_READS("carbonioWscShowMessageReads");
+
+  private static final Pattern LDAP_DURATION = Pattern.compile("(\\d+)(ms|[dhms]?)");
 
   final String value;
 
@@ -66,15 +70,18 @@ public enum CarbonioAttribute {
   public Duration asDuration(Map<String, String> attributes, Duration defaultValue) {
     String raw = attributes.get(value);
     if (raw == null || raw.isBlank()) return defaultValue;
-    String trimmed = raw.trim();
+    Matcher matcher = LDAP_DURATION.matcher(raw.trim());
+    if (!matcher.matches()) return defaultValue;
     try {
-      if (trimmed.endsWith("s"))
-        return Duration.ofSeconds(Long.parseLong(trimmed.replace("s", "")));
-      if (trimmed.endsWith("m"))
-        return Duration.ofMinutes(Long.parseLong(trimmed.replace("m", "")));
-      if (trimmed.endsWith("h")) return Duration.ofHours(Long.parseLong(trimmed.replace("h", "")));
-      return defaultValue;
-    } catch (NumberFormatException e) {
+      long amount = Long.parseLong(matcher.group(1));
+      return switch (matcher.group(2)) {
+        case "d" -> Duration.ofDays(amount);
+        case "h" -> Duration.ofHours(amount);
+        case "m" -> Duration.ofMinutes(amount);
+        case "ms" -> Duration.ofMillis(amount);
+        default -> Duration.ofSeconds(amount);
+      };
+    } catch (NumberFormatException | ArithmeticException e) {
       return defaultValue;
     }
   }

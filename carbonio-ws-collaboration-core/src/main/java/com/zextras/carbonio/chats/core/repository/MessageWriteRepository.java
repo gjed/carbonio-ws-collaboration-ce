@@ -4,6 +4,7 @@
 
 package com.zextras.carbonio.chats.core.repository;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 
 /**
@@ -38,24 +39,29 @@ public interface MessageWriteRepository {
       String roomId, String userId, String text, String messageId, String replyToId, String tempId);
 
   /**
-   * Edits a message text, setting edited=true. Only the original sender can edit.
+   * Edits a message text, setting edited=true. Only the original sender can edit, and only while
+   * the message is not older than {@code timeLimit} on the database clock.
    *
    * @return the outcome: {@link EditStatus#NOT_FOUND} if the user is a member and the message is
-   *     missing or in another room, {@link EditStatus#NOT_ALLOWED} if user is not a member, not the
-   *     sender, or message is deleted
+   *     missing or in another room, {@link EditStatus#EXPIRED} if the sender's own live message is
+   *     older than {@code timeLimit}, {@link EditStatus#NOT_ALLOWED} if user is not a member, not
+   *     the sender, or message is deleted
    */
-  EditResult editMessage(String messageId, String roomId, String userId, String newText);
+  EditResult editMessage(
+      String messageId, String roomId, String userId, String newText, Duration timeLimit);
 
   /**
-   * Soft-deletes a message. Only the original sender can delete. When the message is the room pin,
-   * the pin is removed and a MESSAGE_UNPINNED system event authored by the deleter is written in
-   * the same transaction.
+   * Soft-deletes a message. Only the original sender can delete, and only while the message is not
+   * older than {@code timeLimit} on the database clock. When the message is the room pin, the pin
+   * is removed and a MESSAGE_UNPINNED system event authored by the deleter is written in the same
+   * transaction.
    *
    * @return the outcome: {@link DeleteStatus#NOT_FOUND} if the user is a member and the message is
-   *     missing or in another room, {@link DeleteStatus#NOT_ALLOWED} if user is not a member, not
-   *     the sender, or message already deleted
+   *     missing or in another room, {@link DeleteStatus#EXPIRED} if the sender's own live message
+   *     is older than {@code timeLimit}, {@link DeleteStatus#NOT_ALLOWED} if user is not a member,
+   *     not the sender, or message already deleted
    */
-  DeleteResult deleteMessage(String messageId, String roomId, String userId);
+  DeleteResult deleteMessage(String messageId, String roomId, String userId, Duration timeLimit);
 
   /**
    * Forwards a message from one room to another, inserting a new message. The {@code
@@ -92,7 +98,8 @@ public interface MessageWriteRepository {
   enum EditStatus {
     EDITED,
     NOT_ALLOWED,
-    NOT_FOUND
+    NOT_FOUND,
+    EXPIRED
   }
 
   record EditResult(
@@ -110,7 +117,8 @@ public interface MessageWriteRepository {
   enum DeleteStatus {
     DELETED,
     NOT_ALLOWED,
-    NOT_FOUND
+    NOT_FOUND,
+    EXPIRED
   }
 
   record DeleteResult(
