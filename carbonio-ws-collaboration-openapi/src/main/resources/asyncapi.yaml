@@ -1054,7 +1054,7 @@ components:
               description: "the pin time: the room pin's pinnedAt returned by REST, equal to systemEventCreatedAt"
             message:
               $ref: "#/components/schemas/TimelineMessage"
-              description: "the pinned message, same shape as a timeline message; a reply carries replyToId/repliedMessage only when the original is visible to the recipient"
+              description: "the pinned message, same shape as a timeline message; a reply carries replyToId/repliedMessage"
             systemEventId:
               type: string
               description: "id of the system event (timeline item) created by this action, if any"

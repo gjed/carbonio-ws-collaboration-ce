@@ -432,7 +432,7 @@ paths:
       summary: Insert an attachment with multipart/form-data
       operationId: insertAttachmentMultipart
       description: >
-        Answers 404 when `replyToId` is not a message of the room visible to the caller.
+        Answers 404 when `replyToId` is not a message of the room.
         Idempotent on `tempId` for 1 hour per room and sender: a later upload with the same
         `tempId` stores no file, creates no message, sends no event and no push notification, and
         answers 201 with the message created by the first request with that `tempId`, in its current state. It answers
@@ -460,7 +460,7 @@ paths:
       summary: Send a message to a room
       operationId: sendMessage
       description: >
-        Answers 404 when `replyToId` is not a message of the room visible to the caller.
+        Answers 404 when `replyToId` is not a message of the room.
         Idempotent on `tempId` for 1 hour per room and sender: a later request with the same
         `tempId` creates no message, sends no event and no push notification, and answers 201 with
         the message created by the first request, in its current state (edited text, `deletedInfo`).
