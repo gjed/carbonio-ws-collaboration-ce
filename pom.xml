@@ -99,7 +99,7 @@ SPDX-License-Identifier: AGPL-3.0-only
         <org.yaml.version>2.7</org.yaml.version>
         <!-- Open api-->
         <io.swagger.version>1.6.17</io.swagger.version>
-        <org.hibernate.validator.version>8.0.6.Final</org.hibernate.validator.version>
+        <org.hibernate.validator.version>9.2.0.Final</org.hibernate.validator.version>
         <!-- @Nullable annotation -->
         <com.google.code.findbugs.jsr305.version>3.0.2</com.google.code.findbugs.jsr305.version>
         <!-- Consul -->

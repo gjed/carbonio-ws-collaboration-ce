@@ -22,8 +22,8 @@ List of third-party dependencies grouped by their license type.
         * Bean Validation API (javax.validation:validation-api:2.0.1.Final - http://beanvalidation.org)
         * CDI APIs (jakarta.enterprise:jakarta.enterprise.cdi-api:4.1.0 - http://cdi-spec.org)
         * CDI Language Model (jakarta.enterprise:jakarta.enterprise.lang-model:4.1.0 - https://projects.eclipse.org/projects/ee4j/jakarta.enterprise.cdi-parent/jakarta.enterprise.lang-model)
-        * Hibernate Validator Engine (org.hibernate.validator:hibernate-validator:8.0.6.Final - https://hibernate.org/validator)
-        * Hibernate Validator Portable Extension (org.hibernate.validator:hibernate-validator-cdi:8.0.6.Final - https://hibernate.org/validator)
+        * Hibernate Validator Engine (org.hibernate.validator:hibernate-validator:9.2.0.Final - https://hibernate.org/validator)
+        * Hibernate Validator Portable Extension (org.hibernate.validator:hibernate-validator-cdi:9.2.0.Final - https://hibernate.org/validator)
         * Jakarta Validation API (jakarta.validation:jakarta.validation-api:3.1.1 - https://beanvalidation.org)
         * Javassist (org.javassist:javassist:3.28.0-GA - http://www.javassist.org/)
         * JBoss Logging 3 (org.jboss.logging:jboss-logging:3.6.3.Final - https://www.jboss.org)
@@ -44,6 +44,10 @@ List of third-party dependencies grouped by their license type.
         * swagger-core (io.swagger:swagger-core:1.6.17 - https://github.com/swagger-api/swagger-core/modules/swagger-core)
         * swagger-jaxrs (io.swagger:swagger-jaxrs:1.6.17 - https://github.com/swagger-api/swagger-core/modules/swagger-jaxrs)
         * swagger-models (io.swagger:swagger-models:1.6.17 - https://github.com/swagger-api/swagger-core/modules/swagger-models)
+
+    Apache License Version 2.0:
+
+        * Hibernate Accessor (org.hibernate.accessor:hibernate-accessor:0.1.0 - https://github.com/hibernate/hibernate-accessor)
 
     Apache License, Version 2.0:
 
