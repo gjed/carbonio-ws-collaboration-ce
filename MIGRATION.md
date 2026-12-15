@@ -67,17 +67,16 @@ Notes:
 - **One pin per room.** `PUT .../messages/{messageId}/pin` replaces the current pin: it writes one
   `MESSAGE_PINNED` row and sends only `MessagePinned` (no `MessageUnpinned` for the replaced message).
   `GET /rooms/{roomId}/pin` returns an array of 0 or 1 items. `DELETE .../pin` on a message that is not the
-  current pin answers `204` and does nothing (no row, no event). Pinning a message that is deleted, not in the
-  room, or below your visibility floor (§8) answers `404`. Deleting the pinned message unpins it: the server
+  current pin answers `204` and does nothing (no row, no event). Pinning a message that is deleted or not in the
+  room answers `404`. Deleting the pinned message unpins it: the server
   writes `MESSAGE_UNPINNED` (author = the deleter) and sends `MessageUnpinned` right after `MessageDeleted`.
 - **One reaction per user per message.** `PUT .../reaction` with body `{reaction}` creates your reaction or
   replaces the previous one, and sends exactly one `ReactionChanged`: `added` (you had none) or `updated` (you
   replaced a different emoji; `previousReaction` carries the old one). The same emoji again is a no-op: no
   write, no event. `DELETE .../reaction` removes your reaction whatever emoji it is and sends `removed`;
   without a reaction it answers `204` and sends nothing. Both answer `403` to a non-member and `404` when the
-  message is not in the path room; `PUT` also answers `404` for a deleted message, and both answer `404` for
-  one below your visibility floor (earlier builds answered `204` to the `DELETE`). `reaction` is 1 to 32 UTF-16 code
-  units; blank answers `400`.
+  message is not in the path room; `PUT` also answers `404` for a deleted message. `reaction` is 1 to 32 UTF-16
+  code units; blank answers `400`.
 - `GET /rooms/{roomId}/messages` (the cursor history of earlier 2.0.0 builds) is removed: use
   `GET /rooms/{roomId}/timeline`, which returns messages and system events in one discriminated list, supports
   `before`/`after`/`around` anchoring, and includes read markers.
@@ -227,11 +226,11 @@ source of truth for both the `DomainEvent` and `WsEvent` hierarchies. Do not rel
 |---|---|---|
 | `MessageReceived` | `POST /rooms/{roomId}/messages` or attachment upload completes | All room members, each with the same `tempId` echo (see below) |
 | `MessageForwarded` | `POST /rooms/{roomId}/forward` | All members of the target room |
-| `MessageEdited` | `PUT .../messages/{messageId}/edit` | Room members who can see the message (§8); edits of the current room pin go to all members |
-| `MessageDeleted` | `DELETE .../messages/{messageId}` | Room members who can see the message (§8) |
+| `MessageEdited` | `PUT .../messages/{messageId}/edit` | All room members |
+| `MessageDeleted` | `DELETE .../messages/{messageId}` | All room members |
 | `MessagePinned` | `PUT .../messages/{messageId}/pin`, also when it replaces the current pin | All room members |
 | `MessageUnpinned` | `DELETE .../messages/{messageId}/pin` of the room pin (unpinning any other message is a 204 no-op: no system line, no event), or `DELETE .../messages/{messageId}` of the pinned message (sent right after `MessageDeleted`, `unpinnedBy` = the deleter) | All room members |
-| `ReactionChanged` | `PUT` (`added` or `updated`) or `DELETE` (`removed`) `.../reaction`; a same-emoji `PUT` and a `DELETE` without a reaction send nothing | Room members who can see the message (§8) |
+| `ReactionChanged` | `PUT` (`added` or `updated`) or `DELETE` (`removed`) `.../reaction`; a same-emoji `PUT` and a `DELETE` without a reaction send nothing | All room members |
 | `ReadUpdated` | `PUT /rooms/{roomId}/read` that moves the marker forward (a same or older item writes nothing and sends nothing) | Room members who can see the item (§8) |
 | `PresenceChanged` | A user opens their first or closes their last WebSocket, across all instances | Online users sharing at least one room with the affected user |
 | `Typing` | Client sends a `Typing` WebSocket action | All room members except the sender |
@@ -404,7 +403,7 @@ Attachment upload changed:
   messages they act on is up to each listener. They are also called after a message edit (text = the new
   text) and after every reaction set (added, changed or set again with the same value; text = the emoji); a
   reaction removal, a forward and a delete do not call them. An edit or reaction may target a message older than some members'
-  visibility floor (§8): a listener that notifies room members must not reach members who cannot see that
+  visibility floor (§8): a listener that notifies room members must not reach members whose timeline hides that
   message. None is registered by default.
 
 ## 7. Removed, with no replacement
@@ -422,32 +421,30 @@ notifications, not operations — they are now the corresponding `Room*` events 
 
 Each member has a visibility floor, `clearedAt`: the instant of their last per-user clear
 (`PUT /rooms/{roomId}/clear` on a GROUP or ONE_TO_ONE room), or the instant they were added with
-`historyCleared: true`. The server enforces it on every read path; clients never filter by date themselves.
+`historyCleared: true`. As in 1.x, the floor hides the messages of the conversation and nothing that refers to
+them. The server enforces it; clients never filter by date themselves.
 
-- A member sees only the items created strictly after their `clearedAt`: timeline, search, export, inbox
-  (`lastItem` and unread counters), attachment lists, attachment info, download and previews (`404` below the
-  floor).
-- Requests that target an item below the floor answer `404`: reply (`replyToId`), forward source, pin, add
-  reaction, mark as read.
-- Edit and delete of a message at or below your floor answer `404` (earlier builds: `403`), and so does a
-  message id that is unknown or not in the room when you are a member; non-members still get `403`. Removing
-  a reaction from a message below your floor answers `404` (earlier builds: `204`).
+- A member sees only the items created strictly after their `clearedAt` in the timeline, search, export and
+  inbox (`lastItem` and unread counters).
 - Cursor ids (`beforeId`, `afterId`, `aroundId` of the timeline, `beforeId` of the search) at or below your
   floor are treated exactly like unknown ids.
-- Read markers of other users (timeline `markers`, `/inbox` `markers`, `GET /rooms/{roomId}/read`) are
-  clamped to your `clearedAt`. Only current members have a marker in these responses: the marker of a user who left or was
-  removed is hidden, and it comes back if the user is added again. The schema is unchanged.
-- WebSocket events that concern one existing item are sent only to the members who can see it:
-  `MessageEdited`, `MessageDeleted`, `ReactionChanged` and `ReadUpdated`. The exception is the current room
-  pin: its edits go to all members, like `MessagePinned` and `MessageUnpinned`.
-- **Quotes of older messages are not returned.** For a reader whose floor is after the quoted message,
-  `repliedMessage` and `replyToId` are absent in REST responses and in
-  `MessageReceived`, `MessageForwarded` and `MessagePinned`. Legacy clients showed such quotes: that was a bug
-  and is not reproduced.
-- **Pins are the only exception.** `GET /rooms/{roomId}/pin` and `MessagePinned` always return the current pin
-  with its text, also when the pinned message is below the reader's floor. Its attachment is not exempt: the
-  `attachment` metadata is present, but download, preview and thumbnail answer `404` below the floor, so show
-  the pinned text only (no thumbnail, preview or download).
+- Marking as read an item at or below your floor answers `404`. Read markers of other users (timeline
+  `markers`, `/inbox` `markers`, `GET /rooms/{roomId}/read`) are clamped to your `clearedAt`. Only current
+  members have a marker in these responses: the marker of a user who left or was removed is hidden, and it
+  comes back if the user is added again. The schema is unchanged. `ReadUpdated` is sent only to the members who
+  can see the item that was read.
+- **Everything that refers to a message ignores the floor.** Attachments (list, info, download, preview,
+  thumbnail), quotes (`repliedMessage` and `replyToId` in REST responses and in WebSocket events) and the room
+  pin with its attachment are returned whatever your `clearedAt`. A member who cleared the history, or was added
+  without it, still sees in the media gallery the files sent before, the quotes of older messages and the pin.
+- Actions on a message need only your membership and a message of the room: reply (`replyToId`), forward
+  source, pin, reactions, and edit or delete of your own messages work also on messages below your floor.
+  `MessageEdited`, `MessageDeleted` and `ReactionChanged` go to all room members, so quotes, pin and attachment
+  list stay current for every member.
+- Edit and delete of a message that is unknown to a member or in another room answer `404` (earlier builds:
+  `403`); non-members still get `403`.
+- Earlier 2.0.0 builds also hid attachments, quotes and the pinned attachment below the floor, and answered
+  `404` to the actions above on such messages. A client written for them can drop its own date checks.
 - `historyCleared` in `POST /rooms/{roomId}/members`: `true` means the new member does **not** see the messages
   sent before they were added (their `clearedAt` is set to the time of the add and returned as `clearedAt`);
   `false` (the default) gives them the whole history.

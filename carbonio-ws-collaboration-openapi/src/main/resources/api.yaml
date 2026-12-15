@@ -585,10 +585,9 @@ paths:
       summary: Retrieves the pinned message of a room
       operationId: getPinnedMessages
       description: >
-        A room has at most one pinned message, so the array holds 0 or 1 items. The pin is returned
-        with its full text even when the pinned message is older than the caller's cleared-history
-        instant (pins are the only exception to that floor); its attachment, if any, still answers
-        404 below the floor, and a quoted message below the floor is omitted.
+        A room has at most one pinned message, so the array holds 0 or 1 items. The pin, its
+        attachment and its quoted message are returned whatever the caller's cleared-history
+        instant.
       parameters:
         - $ref: '#/components/parameters/pathRoomId'
       responses:
@@ -613,8 +612,8 @@ paths:
       description: >
         Pins the message, replacing the room's current pin if any (one pin per room). Writes a
         MESSAGE_PINNED system event and broadcasts MessagePinned; replacing a pin sends no
-        MessageUnpinned for the previous message. Answers 404 when the message is not in the room,
-        is deleted, or is hidden by the caller's cleared history.
+        MessageUnpinned for the previous message. Answers 404 when the message is not in the room
+        or is deleted.
       parameters:
         - $ref: '#/components/parameters/pathRoomId'
         - $ref: '#/components/parameters/pathMessageId'
@@ -694,7 +693,7 @@ paths:
         - Rooms
       summary: Forward multiple messages to a room
       operationId: forwardMessages
-      description: Answers 404 when a source message is missing or hidden by the caller's cleared history.
+      description: Answers 404 when a source message is missing, deleted or not in the room.
       parameters:
         - $ref: '#/components/parameters/pathRoomId'
       requestBody:
@@ -724,7 +723,7 @@ paths:
         - Rooms
       summary: Forward a message to another room
       operationId: forwardMessage
-      description: Answers 404 when the source message is missing or hidden by the caller's cleared history.
+      description: Answers 404 when the source message is missing, deleted or not in the room.
       parameters:
         - $ref: '#/components/parameters/pathRoomId'
         - $ref: '#/components/parameters/pathMessageId'
@@ -754,8 +753,7 @@ paths:
       description: >
         A user has one reaction per message. Creates it (ReactionChanged operation added) or
         replaces a different one (operation updated, with previousReaction); the same emoji is a
-        no-op without any event. Answers 404 when the message is not in the room, is deleted, or is
-        hidden by the caller's cleared history.
+        no-op without any event. Answers 404 when the message is not in the room or is deleted.
       parameters:
         - $ref: '#/components/parameters/pathRoomId'
         - $ref: '#/components/parameters/pathMessageId'
@@ -979,7 +977,6 @@ paths:
         - Attachments
       summary: Retrieves info related to an uploaded attachment
       operationId: getAttachmentInfo
-      description: Answers 404 when the attachment is hidden by the caller's cleared history.
       parameters:
         - $ref: "#/components/parameters/pathFileId"
       responses:
@@ -995,7 +992,6 @@ paths:
         - Attachments
       summary: Retrieves an uploaded attachment
       operationId: getAttachment
-      description: Answers 404 when the attachment is hidden by the caller's cleared history.
       parameters:
         - $ref: "#/components/parameters/pathFileId"
       responses:
@@ -1023,8 +1019,6 @@ paths:
         - **crop**: True will crop the picture starting from the borders.
         This option will lose information, leaving it False will scale and
         have borders to fill the requested size.
-
-        Answers 404 when the file is hidden by the caller's cleared history.
       operationId: getImagePreview
       parameters:
         - $ref: "#/components/parameters/pathFileId"
@@ -1055,8 +1049,6 @@ paths:
         height of the output image (>=0), width x height => 100x200.
         The first is width, the latter height, the order is important!
         - **shape**: Rounded and Rectangular are currently supported.
-
-        Answers 404 when the file is hidden by the caller's cleared history.
       operationId: getImageThumbnail
       parameters:
         - $ref: "#/components/parameters/pathFileId"
@@ -1083,8 +1075,6 @@ paths:
         - **fileId**: UUID of the pdf
         - **first_page**: integer value of first page to preview (n>=1)
         - **last_page**: integer value of last page to preview (0 = last of the original pdf)
-
-        Answers 404 when the file is hidden by the caller's cleared history.
       operationId: getPdfPreview
       parameters:
         - $ref: "#/components/parameters/pathFileId"
@@ -1113,8 +1103,6 @@ paths:
         height of the output image (>=0), width x height => 100x200.
         The first is width, the latter height, the order is important!
         - **shape**: Rounded and Rectangular are currently supported.
-
-        Answers 404 when the file is hidden by the caller's cleared history.
       operationId: getPdfThumbnail
       parameters:
         - $ref: "#/components/parameters/pathFileId"
@@ -1147,8 +1135,6 @@ paths:
         - **crop**: True will crop the picture starting from the borders.
         This option will lose information, leaving it False will scale and
         have borders to fill the requested size.
-
-        Answers 404 when the file is hidden by the caller's cleared history.
       operationId: getVideoPreview
       parameters:
         - $ref: "#/components/parameters/pathFileId"
@@ -1189,8 +1175,6 @@ paths:
         height of the output image (>=0), width x height => 100x200.
         The first is width, the latter height, the order is important!
         - **shape**: Rounded and Rectangular are currently supported.
-
-        Answers 404 when the file is hidden by the caller's cleared history.
       operationId: getVideoThumbnail
       parameters:
         - $ref: "#/components/parameters/pathFileId"
@@ -3270,8 +3254,7 @@ components:
           description: >
             The full message this one replies to, embedded depth-1 (the embedded message never
             carries its own repliedMessage). Absent when the message is not a reply or when the
-            original is not visible to the caller (created at or before the caller's
-            cleared-history instant, or hard-removed).
+            original was hard-removed; the caller's cleared history does not hide it.
           $ref: '#/components/schemas/TimelineMessage'
       required: [id, roomId, senderId, text, createdAt]
     EditedInfo:
@@ -3388,10 +3371,8 @@ components:
         message:
           description: |
             The pinned message, with the same shape as a timeline message. It
-            is returned even when it is hidden by the caller's cleared history;
-            clients compare `message.createdAt` with the clear point to decide
-            whether it can be opened. A reply carries `replyToId` and
-            `repliedMessage` only when the original is visible to the caller.
+            is returned whatever the caller's cleared history, with its
+            `replyToId` and `repliedMessage` when it is a reply.
           allOf:
             - $ref: '#/components/schemas/TimelineMessage'
       required: [messageId, roomId, pinnedBy, message]

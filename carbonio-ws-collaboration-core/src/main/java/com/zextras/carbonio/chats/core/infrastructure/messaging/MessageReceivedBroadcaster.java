@@ -9,71 +9,48 @@ import com.google.inject.Singleton;
 import com.zextras.carbonio.async.model.MessageReceived;
 import com.zextras.carbonio.async.model.WsEvent;
 import com.zextras.carbonio.chats.core.infrastructure.event.EventDispatcher;
-import com.zextras.carbonio.chats.core.repository.RoomUserSettingsRepository;
 import com.zextras.carbonio.chats.core.repository.SubscriptionRepository;
 import com.zextras.carbonio.chats.model.TimelineMessageDto;
 import jakarta.annotation.Nullable;
 import java.time.OffsetDateTime;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Function;
 
 @Singleton
 public class MessageReceivedBroadcaster {
 
   private final SubscriptionRepository subscriptionRepository;
-  private final RoomUserSettingsRepository roomUserSettingsRepository;
   private final EventDispatcher eventDispatcher;
 
   @Inject
   public MessageReceivedBroadcaster(
-      SubscriptionRepository subscriptionRepository,
-      RoomUserSettingsRepository roomUserSettingsRepository,
-      EventDispatcher eventDispatcher) {
+      SubscriptionRepository subscriptionRepository, EventDispatcher eventDispatcher) {
     this.subscriptionRepository = subscriptionRepository;
-    this.roomUserSettingsRepository = roomUserSettingsRepository;
     this.eventDispatcher = eventDispatcher;
   }
 
   /**
-   * Broadcasts a MessageReceived event to the room members. Members who cannot see the quoted
-   * original (it is at or before their cleared-history instant) receive the same event without the
-   * embedded repliedMessage and without replyToId.
+   * Broadcasts a MessageReceived event to the room members. The quoted original is sent to every
+   * member, also to those whose cleared history is after it.
    */
   public void broadcast(String roomId, TimelineMessageDto message, @Nullable String tempId) {
-    broadcastWithReplyVisibility(
+    broadcastMessageEvent(
         roomId, message, visible -> MessageReceived.create().message(visible).tempId(tempId));
   }
 
   /**
-   * Broadcasts an event built around the given message, applying the same per-recipient reply
-   * visibility as {@link #broadcast}. The factory is called with the message as is for the
-   * recipients who can see the quote, and with the message stripped of the quote for the others.
+   * Broadcasts to every room member an event built around the given message. A reply whose quoted
+   * original could not be resolved is sent without {@code replyToId}.
    */
-  public void broadcastWithReplyVisibility(
+  public void broadcastMessageEvent(
       String roomId, TimelineMessageDto message, Function<TimelineMessageDto, WsEvent> event) {
     List<String> memberIds = subscriptionRepository.getUserIdsByRoomId(roomId);
     TimelineMessageDto replied = message.getRepliedMessage();
-    if (replied == null) {
-      eventDispatcher.sendWsEvent(
-          memberIds, event.apply(message.getReplyToId() == null ? message : withoutQuote(message)));
-      return;
-    }
-    if (replied.getCreatedAt() == null) {
-      eventDispatcher.sendWsEvent(memberIds, event.apply(withoutQuote(message)));
-      return;
-    }
-
-    Set<String> denied = deniedUsers(roomId, replied.getCreatedAt());
-    List<String> withQuote = memberIds.stream().filter(id -> !denied.contains(id)).toList();
-    List<String> withoutQuote = memberIds.stream().filter(denied::contains).toList();
-    if (!withQuote.isEmpty()) {
-      eventDispatcher.sendWsEvent(withQuote, event.apply(message));
-    }
-    if (!withoutQuote.isEmpty()) {
-      eventDispatcher.sendWsEvent(withoutQuote, event.apply(withoutQuote(message)));
-    }
+    boolean quoteResolved = replied != null && replied.getCreatedAt() != null;
+    eventDispatcher.sendWsEvent(
+        memberIds,
+        event.apply(
+            message.getReplyToId() == null || quoteResolved ? message : withoutQuote(message)));
   }
 
   private static TimelineMessageDto withoutQuote(TimelineMessageDto message) {
@@ -97,10 +74,5 @@ public class MessageReceivedBroadcaster {
     if (!allowed.isEmpty()) {
       eventDispatcher.sendWsEvent(allowed, event);
     }
-  }
-
-  private Set<String> deniedUsers(String roomId, OffsetDateTime itemCreatedAt) {
-    return new HashSet<>(
-        roomUserSettingsRepository.getUserIdsClearedAtOrAfter(roomId, itemCreatedAt));
   }
 }

@@ -15,7 +15,6 @@ import io.ebean.DuplicateKeyException;
 import io.ebean.Query;
 import io.ebean.annotation.Transactional;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -273,26 +272,20 @@ public class EbeanMessageRepository implements MessageRepository {
 
   @Override
   @Transactional
-  public List<Message> getVisibleRepliedOriginals(
-      String userId, Collection<String> replyingMessageIds) {
+  public List<Message> getRepliedOriginals(Collection<String> replyingMessageIds) {
     if (replyingMessageIds.isEmpty()) {
       return List.of();
     }
     String placeholders = String.join(",", Collections.nCopies(replyingMessageIds.size(), "?"));
-    List<Object> params = new ArrayList<>();
-    params.add(userId);
-    params.addAll(replyingMessageIds);
     return db.find(Message.class)
         .where()
         .raw(
             "id IN (SELECT o.id FROM chats.message w"
                 + " JOIN chats.message o ON o.id = w.reply_to_id AND o.room_id = w.room_id"
-                + " LEFT JOIN chats.room_user_settings rus"
-                + " ON rus.room_id = w.room_id AND rus.user_id = ?"
                 + " WHERE w.id IN ("
                 + placeholders
-                + ") AND (rus.cleared_at IS NULL OR o.created_at > rus.cleared_at))",
-            params.toArray())
+                + "))",
+            replyingMessageIds.toArray())
         .findList();
   }
 

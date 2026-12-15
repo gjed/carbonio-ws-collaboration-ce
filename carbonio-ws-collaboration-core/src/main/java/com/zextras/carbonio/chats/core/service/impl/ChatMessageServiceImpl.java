@@ -265,13 +265,10 @@ public class ChatMessageServiceImpl implements ChatMessageService {
       @Nullable String tempId,
       UserPrincipal sender) {
     String dedupTempId = sendTempId(tempId);
-    if (dedupTempId == null && replyToId == null) {
-      roomAccess.requireMember(UUID.fromString(roomId), sender);
+    if (replyToId != null) {
+      validateReplyTarget(roomId, sender.getId(), replyToId);
     } else {
-      VisibilityFloor floor = getVisibilityFloor(roomId, sender.getId());
-      if (replyToId != null) {
-        validateReplyTarget(roomId, floor, replyToId);
-      }
+      roomAccess.requireMember(UUID.fromString(roomId), sender);
     }
     String messageId = UUID.randomUUID().toString();
     if (dedupTempId != null) {
@@ -313,7 +310,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
     switch (edited.status()) {
       case NOT_ALLOWED ->
           throw new ForbiddenException("Not a room member, not the sender, or message is deleted");
-      case NOT_VISIBLE ->
+      case NOT_FOUND ->
           throw new NotFoundException(String.format("Message '%s' not found", messageId));
       case EDITED -> {}
     }
@@ -324,12 +321,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
               .roomId(roomId)
               .text(edited.text())
               .editedAt(edited.updatedAt());
-      if (edited.pinned()) {
-        broadcastToRoomMembers(roomId, event);
-      } else {
-        messageReceivedBroadcaster.broadcastToMembersWhoCanAccess(
-            roomId, edited.createdAt(), event);
-      }
+      broadcastToRoomMembers(roomId, event);
     } catch (Exception e) {
       ChatsLogger.warn("Error broadcasting message-edited event: " + e.getMessage());
     }
@@ -352,7 +344,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
       case NOT_ALLOWED ->
           throw new ForbiddenException(
               "Not a room member, not the sender, or message already deleted");
-      case NOT_VISIBLE ->
+      case NOT_FOUND ->
           throw new NotFoundException(String.format("Message '%s' not found", messageId));
       case DELETED -> {}
     }
@@ -363,7 +355,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
               .roomId(roomId)
               .deletedBy(deleter.getId())
               .deletedAt(deleted.deletedAt());
-      messageReceivedBroadcaster.broadcastToMembersWhoCanAccess(roomId, deleted.createdAt(), event);
+      broadcastToRoomMembers(roomId, event);
     } catch (Exception e) {
       ChatsLogger.warn("Error broadcasting message-deleted event: " + e.getMessage());
     }
@@ -382,18 +374,14 @@ public class ChatMessageServiceImpl implements ChatMessageService {
       String sourceRoomId, String messageId, String targetRoomId, UserPrincipal user) {
     String newMessageId = UUID.randomUUID().toString();
 
-    VisibilityFloor sourceFloor = getVisibilityFloor(sourceRoomId, user.getId());
+    getVisibilityFloor(sourceRoomId, user.getId());
     getVisibilityFloor(targetRoomId, user.getId());
 
     String newAttachmentId = null;
     FileMetadata newMeta = null;
     FileMetadata sourceMeta = null;
     Message originalMessage = messageRepository.getById(messageId).orElse(null);
-    boolean originalVisible =
-        originalMessage == null
-            || (sourceRoomId.equals(originalMessage.getRoomId())
-                && sourceFloor.canAccess(originalMessage.getCreatedAt()));
-    if (!originalVisible) {
+    if (originalMessage != null && !sourceRoomId.equals(originalMessage.getRoomId())) {
       throw new NotFoundException(String.format("Message '%s' not found", messageId));
     }
     if (originalMessage != null && originalMessage.getAttachmentId() != null) {
@@ -522,7 +510,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
       page = timelineRepository.findLatest(roomId, effectiveAfter, limit);
     }
 
-    MessageContext context = resolveContext(page.items(), roomId, floor);
+    MessageContext context = resolveContext(page.items(), roomId);
     return new TimelineView(
         page, context, new ReadMarkersView(readRepository.getByRoomId(roomId), floor));
   }
@@ -540,8 +528,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
         searchMessages(roomId, searchText, before, beforeId, floor.clearedAt(), limit + 1);
     boolean hasMore = page.size() > limit;
     List<Message> trimmed = hasMore ? page.subList(0, limit) : page;
-    Set<String> visibleReplyIds =
-        resolveRepliedMessages(messageItems(trimmed), roomId, floor).keySet();
+    Set<String> visibleReplyIds = resolveRepliedMessages(messageItems(trimmed), roomId).keySet();
     return new MessageSearchPage(trimmed, hasMore, visibleReplyIds);
   }
 
@@ -549,14 +536,12 @@ public class ChatMessageServiceImpl implements ChatMessageService {
     return messages.stream().map(m -> (TimelineItem) new TimelineItem.MessageItem(m)).toList();
   }
 
-  private MessageContext resolveContext(
-      List<TimelineItem> items, String roomId, VisibilityFloor floor) {
-    Map<String, Message> repliedById = resolveRepliedMessages(items, roomId, floor);
+  private MessageContext resolveContext(List<TimelineItem> items, String roomId) {
+    Map<String, Message> repliedById = resolveRepliedMessages(items, roomId);
     return new MessageContext(repliedById, resolveAttachments(items, repliedById.values()));
   }
 
-  private Map<String, Message> resolveRepliedMessages(
-      List<TimelineItem> items, String roomId, VisibilityFloor floor) {
+  private Map<String, Message> resolveRepliedMessages(List<TimelineItem> items, String roomId) {
     List<String> replyIds =
         items.stream()
             .map(i -> i instanceof TimelineItem.MessageItem m ? m.message().getReplyToId() : null)
@@ -567,7 +552,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
       return Map.of();
     }
     return messageRepository.getByRoomIdAndIds(roomId, replyIds).stream()
-        .filter(o -> o.getCreatedAt() != null && floor.canAccess(o.getCreatedAt()))
+        .filter(o -> o.getCreatedAt() != null)
         .collect(Collectors.toMap(Message::getId, m -> m, (a, b) -> a));
   }
 
@@ -689,11 +674,6 @@ public class ChatMessageServiceImpl implements ChatMessageService {
     }
   }
 
-  private void broadcastReactionChanged(
-      String roomId, OffsetDateTime messageCreatedAt, ReactionChanged event) throws Exception {
-    messageReceivedBroadcaster.broadcastToMembersWhoCanAccess(roomId, messageCreatedAt, event);
-  }
-
   private static ReactionChanged reactionEvent(
       String roomId, String messageId, String userId, String reaction) {
     return ReactionChanged.create()
@@ -739,7 +719,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
             .map(Message::getId)
             .toList();
     Map<String, Message> originalsById =
-        messageRepository.getVisibleRepliedOriginals(userId, replyingIds).stream()
+        messageRepository.getRepliedOriginals(replyingIds).stream()
             .collect(Collectors.toMap(Message::getId, m -> m, (a, b) -> a));
 
     Map<String, InboxLastItem> result = new HashMap<>();
@@ -799,13 +779,12 @@ public class ChatMessageServiceImpl implements ChatMessageService {
 
   @Override
   public SetResult setReaction(String roomId, String messageId, String userId, String reaction) {
-    VisibilityFloor floor = getVisibilityFloor(roomId, userId);
+    getVisibilityFloor(roomId, userId);
     Message target =
         messageRepository
             .getById(messageId)
             .filter(m -> roomId.equals(m.getRoomId()))
             .filter(m -> !Boolean.TRUE.equals(m.isDeleted()))
-            .filter(m -> floor.canAccess(m.getCreatedAt()))
             .orElseThrow(
                 () -> new NotFoundException(String.format("Message '%s' not found", messageId)));
     SetResult result =
@@ -822,7 +801,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
                         : ReactionChanged.OperationEnum.UPDATED)
                 .previousReaction(result.previousReaction())
                 .updatedAt(result.updatedAt());
-        broadcastReactionChanged(roomId, result.messageCreatedAt(), event);
+        broadcastToRoomMembers(roomId, event);
       }
     } catch (Exception e) {
       ChatsLogger.warn("Error broadcasting reaction event: " + e.getMessage());
@@ -832,12 +811,11 @@ public class ChatMessageServiceImpl implements ChatMessageService {
 
   @Override
   public Optional<Removed> removeReaction(String roomId, String messageId, String userId) {
-    VisibilityFloor floor = getVisibilityFloor(roomId, userId);
+    getVisibilityFloor(roomId, userId);
     Message target =
         messageRepository
             .getById(messageId)
             .filter(m -> roomId.equals(m.getRoomId()))
-            .filter(m -> floor.canAccess(m.getCreatedAt()))
             .orElseThrow(
                 () -> new NotFoundException(String.format("Message '%s' not found", messageId)));
     Optional<Removed> removed =
@@ -850,7 +828,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
             reactionEvent(roomId, messageId, userId, removed.get().reaction())
                 .operation(ReactionChanged.OperationEnum.REMOVED)
                 .deletedAt(removed.get().deletedAt());
-        broadcastReactionChanged(roomId, removed.get().messageCreatedAt(), event);
+        broadcastToRoomMembers(roomId, event);
       }
     } catch (Exception e) {
       ChatsLogger.warn("Error broadcasting reaction event: " + e.getMessage());
@@ -871,7 +849,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
     SystemEvent systemEvent = pinned.systemEvent();
     try {
       TimelineMessageDto message = renderPinned(pinned.message(), roomId);
-      messageReceivedBroadcaster.broadcastWithReplyVisibility(
+      messageReceivedBroadcaster.broadcastMessageEvent(
           roomId,
           message,
           visible ->
@@ -890,8 +868,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
   }
 
   private TimelineMessageDto renderPinned(Message message, String roomId) {
-    MessageContext context =
-        resolveContext(messageItems(List.of(message)), roomId, new VisibilityFloor(null));
+    MessageContext context = resolveContext(messageItems(List.of(message)), roomId);
     return timelineItemMapper
         .toMessageTimelineItem(message, context.attachmentsById(), context.repliedById())
         .getMessage();
@@ -899,7 +876,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
 
   @Transactional
   PinResult storePin(String roomId, String messageId, String userId) {
-    VisibilityFloor floor = getVisibilityFloor(roomId, userId);
+    getVisibilityFloor(roomId, userId);
     // Validate message exists and belongs to this room
     Message message =
         messageRepository
@@ -910,7 +887,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
       throw new NotFoundException(
           String.format("Message '%s' does not belong to room '%s'", messageId, roomId));
     }
-    if (Boolean.TRUE.equals(message.isDeleted()) || !floor.canAccess(message.getCreatedAt())) {
+    if (Boolean.TRUE.equals(message.isDeleted())) {
       throw new NotFoundException(String.format("Message '%s' not found", messageId));
     }
 
@@ -986,10 +963,10 @@ public class ChatMessageServiceImpl implements ChatMessageService {
 
   @Override
   public PinnedMessagesView getPinnedMessagesView(String roomId, String userId) {
-    VisibilityFloor floor = getVisibilityFloor(roomId, userId);
+    getVisibilityFloor(roomId, userId);
     List<MessagePin> pins = pinRepository.getPinnedMessages(roomId);
     List<Message> messages = pins.stream().map(MessagePin::getMessage).toList();
-    return new PinnedMessagesView(pins, resolveContext(messageItems(messages), roomId, floor));
+    return new PinnedMessagesView(pins, resolveContext(messageItems(messages), roomId));
   }
 
   // ==================== READ MARKER OPERATIONS (Smart Markers) ====================
@@ -1047,15 +1024,10 @@ public class ChatMessageServiceImpl implements ChatMessageService {
 
   @Override
   public void validateReplyTarget(String roomId, String userId, String replyToId) {
-    validateReplyTarget(roomId, getVisibilityFloor(roomId, userId), replyToId);
-  }
-
-  @Override
-  public void validateReplyTarget(String roomId, VisibilityFloor floor, String replyToId) {
+    getVisibilityFloor(roomId, userId);
     messageRepository
         .getById(replyToId)
         .filter(m -> roomId.equals(m.getRoomId()))
-        .filter(m -> floor.canAccess(m.getCreatedAt()))
         .orElseThrow(
             () -> new NotFoundException(String.format("Message '%s' not found", replyToId)));
   }

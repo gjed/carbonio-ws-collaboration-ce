@@ -48,7 +48,7 @@ public interface ChatMessageService {
    * @throws com.zextras.carbonio.chats.core.exception.ForbiddenException "Not a room member or
    *     message ID conflict" if the sender is not a member of the room
    * @throws com.zextras.carbonio.chats.core.exception.NotFoundException "Reply target not found" if
-   *     the reply target is missing, in another room or hidden by the sender's cleared history
+   *     the reply target is missing or in another room
    * @throws com.zextras.carbonio.chats.core.exception.ConflictException if the first request with
    *     this {@code tempId} has not completed yet
    */
@@ -66,9 +66,9 @@ public interface ChatMessageService {
    * the first request and stores, broadcasts and notifies nothing.
    *
    * @return the created message, or the message of the first request on a duplicate
-   * @throws com.zextras.carbonio.chats.core.exception.NotFoundException "Room 'x'" (no tempId, no
-   *     reply) or "Room 'x' not found" if the room does not exist; "Message 'x' not found" if the
-   *     reply target is missing, in another room or hidden by the sender's cleared history
+   * @throws com.zextras.carbonio.chats.core.exception.NotFoundException "Room 'x'" (no reply) or
+   *     "Room 'x' not found" if the room does not exist; "Message 'x' not found" if the reply target
+   *     is missing or in another room
    * @throws com.zextras.carbonio.chats.core.exception.ForbiddenException if the sender is not a
    *     member of the room
    * @throws com.zextras.carbonio.chats.core.exception.ConflictException if the first request with
@@ -87,26 +87,25 @@ public interface ChatMessageService {
       UserPrincipal sender);
 
   /**
-   * Edits the text of a message of the actor and broadcasts the edit: to every room member when the
-   * message is the room pin, otherwise to the members who can see the message.
+   * Edits the text of a message of the actor and broadcasts the edit to every room member.
    *
    * @return the edited message
    * @throws com.zextras.carbonio.chats.core.exception.ForbiddenException "Not a room member, not
    *     the sender, or message is deleted"
-   * @throws com.zextras.carbonio.chats.core.exception.NotFoundException if the message is at or
-   *     before the actor's cleared-history instant
+   * @throws com.zextras.carbonio.chats.core.exception.NotFoundException if the actor is a member
+   *     and the message is missing or in another room
    */
   Message editMessage(String roomId, String messageId, UserPrincipal editor, String newText);
 
   /**
-   * Soft-deletes a message of the actor and broadcasts the deletion to the members who can see it;
-   * when the message was the room pin, the unpin is broadcast to every room member too. The
-   * attachment file, if any, stays in place.
+   * Soft-deletes a message of the actor and broadcasts the deletion to every room member; when the
+   * message was the room pin, the unpin is broadcast too. The attachment file, if any, stays in
+   * place.
    *
    * @throws com.zextras.carbonio.chats.core.exception.ForbiddenException "Not a room member, not
    *     the sender, or message already deleted"
-   * @throws com.zextras.carbonio.chats.core.exception.NotFoundException if the message is at or
-   *     before the actor's cleared-history instant
+   * @throws com.zextras.carbonio.chats.core.exception.NotFoundException if the actor is a member
+   *     and the message is missing or in another room
    */
   void deleteMessage(String roomId, String messageId, UserPrincipal deleter);
 
@@ -117,7 +116,7 @@ public interface ChatMessageService {
    *
    * @return the forwarded message in the target room
    * @throws com.zextras.carbonio.chats.core.exception.NotFoundException if a room does not exist or
-   *     the message is not visible in the source room
+   *     the message is missing, deleted or not in the source room
    * @throws com.zextras.carbonio.chats.core.exception.ForbiddenException if the user is not a
    *     member of a room
    */
@@ -256,8 +255,8 @@ public interface ChatMessageService {
   // ==================== REACTION OPERATIONS ====================
 
   /**
-   * Sets the reaction a user has on a message and broadcasts the change to the members who can see
-   * the message (nothing when it is unchanged). A user has a single reaction per message: it is
+   * Sets the reaction a user has on a message and broadcasts the change to every room member
+   * (nothing when it is unchanged). A user has a single reaction per message: it is
    * created, replaced when the emoji differs, or left untouched when it is the same.
    *
    * @param roomId room identifier the message must belong to
@@ -275,9 +274,8 @@ public interface ChatMessageService {
   SetResult setReaction(String roomId, String messageId, UserPrincipal user, String reaction);
 
   /**
-   * Removes the reaction a user has on a message and broadcasts the removal to the members who can
-   * see the message. The message must be in the room and visible to the user (not at or before
-   * their cleared-history instant); a user has a single reaction per message, so no emoji is
+   * Removes the reaction a user has on a message and broadcasts the removal to every room member.
+   * The message must be in the room; a user has a single reaction per message, so no emoji is
    * needed. The message-sent listeners are never called.
    *
    * @param roomId room identifier the message must belong to
@@ -305,8 +303,7 @@ public interface ChatMessageService {
    * @param messageId message identifier
    * @param userId user identifier of the user pinning the message
    * @return the pinned {@link Message} and the persisted MESSAGE_PINNED {@link SystemEvent}, whose
-   *     {@code createdAt} is the pin time; a missing, deleted, foreign or hidden message is not
-   *     found
+   *     {@code createdAt} is the pin time; a missing, deleted or foreign message is not found
    */
   PinResult pinMessage(String roomId, String messageId, String userId);
 
@@ -395,22 +392,13 @@ public interface ChatMessageService {
   VisibilityFloor getVisibilityFloor(String roomId, String userId);
 
   /**
-   * Validates that a reply target is in the room and visible to the user (created after the user's
-   * cleared-history instant), checking the membership first.
+   * Validates that a reply target is in the room, checking the membership first. The user's
+   * cleared history does not apply: a member can reply to any message of the room.
    *
    * @throws com.zextras.carbonio.chats.core.exception.NotFoundException if the room does not exist
-   *     or the target is missing, in another room or hidden by the user's cleared history
+   *     or the target is missing or in another room
    * @throws com.zextras.carbonio.chats.core.exception.ForbiddenException if the user is not a
    *     member of the room
    */
   void validateReplyTarget(String roomId, String userId, String replyToId);
-
-  /**
-   * Validates that a reply target is in the room and visible to a member with the given floor
-   * (created after the cleared-history instant).
-   *
-   * @throws com.zextras.carbonio.chats.core.exception.NotFoundException if the target is missing,
-   *     in another room or hidden by the cleared history
-   */
-  void validateReplyTarget(String roomId, VisibilityFloor floor, String replyToId);
 }

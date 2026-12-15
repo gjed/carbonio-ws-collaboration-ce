@@ -31,9 +31,8 @@ WITH ts AS (
     SELECT clock_timestamp() AS t
 ),
 check_member AS (
-    SELECT rus.cleared_at
+    SELECT 1
     FROM chats.subscription s
-    LEFT JOIN chats.room_user_settings rus ON rus.room_id = s.room_id AND rus.user_id = s.user_id
     WHERE s.room_id = :roomId AND s.user_id = :userId
 ),
 reply_ok AS (
@@ -42,8 +41,7 @@ reply_ok AS (
     WHERE CAST(:replyToId AS text) IS NULL
        OR EXISTS (
             SELECT 1 FROM chats.message r
-            WHERE r.id = :replyToId AND r.room_id = :roomId
-              AND (cm.cleared_at IS NULL OR r.created_at > cm.cleared_at))
+            WHERE r.id = :replyToId AND r.room_id = :roomId)
 ),
 new_msg AS (
     INSERT INTO chats.message (id, room_id, sender_id, text, reply_to_id, attachment_id, created_at, updated_at)
@@ -72,9 +70,8 @@ LEFT JOIN new_msg ON true
           SELECT clock_timestamp() AS t
       ),
       check_member AS (
-          SELECT rus.cleared_at
+          SELECT 1
           FROM chats.subscription s
-          LEFT JOIN chats.room_user_settings rus ON rus.room_id = s.room_id AND rus.user_id = s.user_id
           WHERE s.room_id = :roomId AND s.user_id = :userId
       ),
       reply_ok AS (
@@ -83,8 +80,7 @@ LEFT JOIN new_msg ON true
           WHERE CAST(:replyToId AS text) IS NULL
              OR EXISTS (
                   SELECT 1 FROM chats.message r
-                  WHERE r.id = :replyToId AND r.room_id = :roomId
-                    AND (cm.cleared_at IS NULL OR r.created_at > cm.cleared_at))
+                  WHERE r.id = :replyToId AND r.room_id = :roomId)
       ),
       claim AS (
           INSERT INTO chats.message_send_dedup AS d (room_id, sender_id, temp_id, message_id, created_at)
@@ -119,24 +115,15 @@ LEFT JOIN new_msg ON true
 
   private static final String EDIT_SQL =
       """
-      WITH check_member AS (
-          SELECT rus.cleared_at
-          FROM chats.subscription s
-          LEFT JOIN chats.room_user_settings rus ON rus.room_id = s.room_id AND rus.user_id = s.user_id
-          WHERE s.room_id = :roomId AND s.user_id = :userId
-      ),
-      edit_msg AS (
+      WITH edit_msg AS (
           UPDATE chats.message
           SET text = :newText, edited = true, updated_at = clock_timestamp()
           WHERE id = :messageId AND room_id = :roomId AND sender_id = :userId AND deleted = false
-            AND EXISTS (SELECT 1 FROM check_member cm
-                        WHERE cm.cleared_at IS NULL OR created_at > cm.cleared_at)
+            AND EXISTS (SELECT 1 FROM chats.subscription s
+                        WHERE s.room_id = :roomId AND s.user_id = :userId)
           RETURNING id, text, updated_at, created_at
       )
-      SELECT id, text, updated_at, created_at,
-             EXISTS (SELECT 1 FROM chats.message_pin p
-                     WHERE p.room_id = :roomId AND p.message_id = edit_msg.id) AS pinned
-      FROM edit_msg
+      SELECT id, text, updated_at, created_at FROM edit_msg
       """;
 
   private static final String DELETE_SQL =
@@ -144,33 +131,25 @@ LEFT JOIN new_msg ON true
       WITH ts AS (
           SELECT clock_timestamp() AS t
       ),
-      check_member AS (
-          SELECT rus.cleared_at
-          FROM chats.subscription s
-          LEFT JOIN chats.room_user_settings rus ON rus.room_id = s.room_id AND rus.user_id = s.user_id
-          WHERE s.room_id = :roomId AND s.user_id = :userId
-      ),
       del_msg AS (
           UPDATE chats.message
           SET deleted = true, deleted_at = ts.t, text = '', updated_at = ts.t
           FROM ts
           WHERE id = :messageId AND room_id = :roomId AND sender_id = :userId AND deleted = false
-            AND EXISTS (SELECT 1 FROM check_member cm
-                        WHERE cm.cleared_at IS NULL OR created_at > cm.cleared_at)
+            AND EXISTS (SELECT 1 FROM chats.subscription s
+                        WHERE s.room_id = :roomId AND s.user_id = :userId)
           RETURNING id, attachment_id, deleted_at, created_at
       )
       SELECT id, attachment_id, deleted_at, created_at FROM del_msg
       """;
 
-  private static final String NOT_VISIBLE_TO_MEMBER_SQL =
+  private static final String MEMBER_AND_MESSAGE_NOT_IN_ROOM_SQL =
       """
       SELECT 1
       FROM chats.subscription s
-      LEFT JOIN chats.room_user_settings rus ON rus.room_id = s.room_id AND rus.user_id = s.user_id
       WHERE s.room_id = :roomId AND s.user_id = :userId
         AND NOT EXISTS (SELECT 1 FROM chats.message m
-                        WHERE m.id = :messageId AND m.room_id = s.room_id
-                          AND (rus.cleared_at IS NULL OR m.created_at > rus.cleared_at))
+                        WHERE m.id = :messageId AND m.room_id = s.room_id)
       """;
 
   private static final String UNPIN_DELETED_SQL =
@@ -195,10 +174,7 @@ WITH ts AS (
     SELECT clock_timestamp() AS t
 ),
 check_source AS (
-    SELECT rus.cleared_at
-    FROM chats.subscription s
-    LEFT JOIN chats.room_user_settings rus ON rus.room_id = s.room_id AND rus.user_id = s.user_id
-    WHERE s.room_id = :sourceRoomId AND s.user_id = :userId
+    SELECT 1 FROM chats.subscription WHERE room_id = :sourceRoomId AND user_id = :userId
 ),
 check_target AS (
     SELECT 1 FROM chats.subscription WHERE room_id = :targetRoomId AND user_id = :userId
@@ -207,8 +183,7 @@ orig_msg AS (
     SELECT om.id, om.text, om.sender_id, om.attachment_id, om.created_at
     FROM chats.message om
     WHERE om.id = :originalMessageId AND om.room_id = :sourceRoomId AND om.deleted = false
-      AND EXISTS (SELECT 1 FROM check_source cs
-                  WHERE cs.cleared_at IS NULL OR om.created_at > cs.cleared_at)
+      AND EXISTS (SELECT 1 FROM check_source)
 ),
 new_msg AS (
     INSERT INTO chats.message (id, room_id, sender_id, text, attachment_id,
@@ -338,13 +313,12 @@ LEFT JOIN file_meta ON true
                     row.getString("id"),
                     row.getString("text"),
                     toOffsetDateTime(row.getTimestamp("updated_at")),
-                    toOffsetDateTime(row.getTimestamp("created_at")),
-                    Boolean.TRUE.equals(row.getBoolean("pinned"))))
+                    toOffsetDateTime(row.getTimestamp("created_at"))))
         .orElseGet(
             () ->
                 EditResult.rejected(
-                    isNotVisibleToMember(messageId, roomId, userId)
-                        ? EditStatus.NOT_VISIBLE
+                    isMemberAndMessageNotInRoom(messageId, roomId, userId)
+                        ? EditStatus.NOT_FOUND
                         : EditStatus.NOT_ALLOWED));
   }
 
@@ -359,8 +333,8 @@ LEFT JOIN file_meta ON true
             .findOneOrEmpty();
     if (deleted.isEmpty()) {
       return DeleteResult.rejected(
-          isNotVisibleToMember(messageId, roomId, userId)
-              ? DeleteStatus.NOT_VISIBLE
+          isMemberAndMessageNotInRoom(messageId, roomId, userId)
+              ? DeleteStatus.NOT_FOUND
               : DeleteStatus.NOT_ALLOWED);
     }
     Unpinned unpinned =
@@ -422,8 +396,8 @@ LEFT JOIN file_meta ON true
         row.getString("attachment_area"));
   }
 
-  private boolean isNotVisibleToMember(String messageId, String roomId, String userId) {
-    return db.sqlQuery(NOT_VISIBLE_TO_MEMBER_SQL)
+  private boolean isMemberAndMessageNotInRoom(String messageId, String roomId, String userId) {
+    return db.sqlQuery(MEMBER_AND_MESSAGE_NOT_IN_ROOM_SQL)
         .setParameter("roomId", roomId)
         .setParameter("userId", userId)
         .setParameter("messageId", messageId)

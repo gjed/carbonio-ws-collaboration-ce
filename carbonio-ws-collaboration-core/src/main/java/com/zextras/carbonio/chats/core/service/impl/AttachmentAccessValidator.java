@@ -7,44 +7,21 @@ package com.zextras.carbonio.chats.core.service.impl;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.zextras.carbonio.chats.core.data.entity.FileMetadata;
-import com.zextras.carbonio.chats.core.data.entity.Message;
-import com.zextras.carbonio.chats.core.data.model.VisibilityFloor;
-import com.zextras.carbonio.chats.core.exception.NotFoundException;
-import com.zextras.carbonio.chats.core.repository.MessageRepository;
 import com.zextras.carbonio.chats.core.service.RoomAccess;
 import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
-import java.time.OffsetDateTime;
+import java.util.UUID;
 
 @Singleton
 public class AttachmentAccessValidator {
 
   private final RoomAccess roomAccess;
-  private final MessageRepository messageRepository;
 
   @Inject
-  public AttachmentAccessValidator(RoomAccess roomAccess, MessageRepository messageRepository) {
+  public AttachmentAccessValidator(RoomAccess roomAccess) {
     this.roomAccess = roomAccess;
-    this.messageRepository = messageRepository;
   }
 
   public void validate(FileMetadata metadata, UserPrincipal user) {
-    VisibilityFloor floor = roomAccess.getVisibilityFloor(metadata.getRoomId(), user.getId());
-    if (floor.clearedAt() == null) {
-      return;
-    }
-    OffsetDateTime createdAt = creationInstant(metadata);
-    if (createdAt != null && !floor.canAccess(createdAt)) {
-      throw new NotFoundException(String.format("Attachment '%s' not found", metadata.getId()));
-    }
-  }
-
-  private OffsetDateTime creationInstant(FileMetadata metadata) {
-    if (metadata.getMessageId() == null) {
-      return metadata.getCreatedAt();
-    }
-    return messageRepository
-        .getById(metadata.getMessageId())
-        .map(Message::getCreatedAt)
-        .orElse(metadata.getCreatedAt());
+    roomAccess.requireMember(UUID.fromString(metadata.getRoomId()), user);
   }
 }

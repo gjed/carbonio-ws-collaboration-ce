@@ -25,7 +25,6 @@ import com.zextras.carbonio.async.model.WsEvent;
 import com.zextras.carbonio.chats.core.annotations.UnitTest;
 import com.zextras.carbonio.chats.core.config.JacksonConfig;
 import com.zextras.carbonio.chats.core.infrastructure.event.EventDispatcher;
-import com.zextras.carbonio.chats.core.repository.RoomUserSettingsRepository;
 import com.zextras.carbonio.chats.core.repository.SubscriptionRepository;
 import com.zextras.carbonio.chats.model.TimelineMessageDto;
 import java.time.OffsetDateTime;
@@ -43,11 +42,9 @@ class MessageReceivedBroadcasterTest {
   private static final OffsetDateTime T = OffsetDateTime.parse("2026-01-01T10:00:00Z");
 
   private final SubscriptionRepository subscriptionRepository = mock(SubscriptionRepository.class);
-  private final RoomUserSettingsRepository settingsRepository =
-      mock(RoomUserSettingsRepository.class);
   private final EventDispatcher eventDispatcher = mock(EventDispatcher.class);
   private final MessageReceivedBroadcaster broadcaster =
-      new MessageReceivedBroadcaster(subscriptionRepository, settingsRepository, eventDispatcher);
+      new MessageReceivedBroadcaster(subscriptionRepository, eventDispatcher);
   private final ObjectMapper objectMapper = new JacksonConfig().get();
 
   private TimelineMessageDto messageReplyingTo(OffsetDateTime originalAt) {
@@ -90,34 +87,28 @@ class MessageReceivedBroadcasterTest {
   }
 
   @Test
-  void splitsRecipientsInTwoPayloadsWithoutMutatingTheMessage() throws Exception {
+  void sendsTheQuoteToEveryMemberInOnePayloadWithoutMutatingTheMessage() throws Exception {
     when(subscriptionRepository.getUserIdsByRoomId(ROOM)).thenReturn(List.of("early", "cleared"));
-    when(settingsRepository.getUserIdsClearedAtOrAfter(ROOM, T)).thenReturn(List.of("cleared"));
     TimelineMessageDto message = messageReplyingTo(T);
 
     broadcaster.broadcast(ROOM, message, "tmp");
 
-    ArgumentCaptor<List<String>> users = ArgumentCaptor.forClass(List.class);
-    ArgumentCaptor<WsEvent> payloads = ArgumentCaptor.forClass(WsEvent.class);
-    verify(eventDispatcher, times(2)).sendWsEvent(users.capture(), payloads.capture());
-    int withIdx = users.getAllValues().get(0).contains("early") ? 0 : 1;
-    assertEquals(List.of("early"), users.getAllValues().get(withIdx));
-    assertEquals(List.of("cleared"), users.getAllValues().get(1 - withIdx));
-    assertTrue(json(payloads.getAllValues().get(withIdx)).contains("secret"));
-    String without = json(payloads.getAllValues().get(1 - withIdx));
-    assertFalse(without.contains("secret"));
-    assertFalse(without.contains("replyToId"));
-    assertTrue(without.contains("\"tempId\":\"tmp\""));
+    ArgumentCaptor<WsEvent> payload = ArgumentCaptor.forClass(WsEvent.class);
+    verify(eventDispatcher, times(1))
+        .sendWsEvent(eq(List.of("early", "cleared")), payload.capture());
+    String json = json(payload.getValue());
+    assertTrue(json.contains("secret"));
+    assertTrue(json.contains("\"replyToId\":\"orig\""));
+    assertTrue(json.contains("\"tempId\":\"tmp\""));
     assertNotNull(message.getRepliedMessage());
   }
 
   @Test
-  void genericEventKeepsTheTypeAndSplitsTheReplyReference() throws Exception {
+  void genericEventKeepsTheTypeAndTheQuote() throws Exception {
     when(subscriptionRepository.getUserIdsByRoomId(ROOM)).thenReturn(List.of("early", "cleared"));
-    when(settingsRepository.getUserIdsClearedAtOrAfter(ROOM, T)).thenReturn(List.of("cleared"));
     TimelineMessageDto message = messageReplyingTo(T);
 
-    broadcaster.broadcastWithReplyVisibility(
+    broadcaster.broadcastMessageEvent(
         ROOM,
         message,
         visible ->
@@ -128,29 +119,16 @@ class MessageReceivedBroadcasterTest {
                 .timestamp(T)
                 .message(visible));
 
-    ArgumentCaptor<List<String>> users = ArgumentCaptor.forClass(List.class);
-    ArgumentCaptor<WsEvent> payloads = ArgumentCaptor.forClass(WsEvent.class);
-    verify(eventDispatcher, times(2)).sendWsEvent(users.capture(), payloads.capture());
-    int withIdx = users.getAllValues().get(0).contains("early") ? 0 : 1;
-    assertTrue(json(payloads.getAllValues().get(withIdx)).contains("secret"));
-    String without = json(payloads.getAllValues().get(1 - withIdx));
-    assertFalse(without.contains("secret"));
-    assertFalse(without.contains("replyToId"));
-    assertTrue(without.contains("\"type\":\"MessagePinned\""));
+    ArgumentCaptor<WsEvent> payload = ArgumentCaptor.forClass(WsEvent.class);
+    verify(eventDispatcher, times(1))
+        .sendWsEvent(eq(List.of("early", "cleared")), payload.capture());
+    String json = json(payload.getValue());
+    assertTrue(json.contains("secret"));
+    assertTrue(json.contains("\"type\":\"MessagePinned\""));
   }
 
   @Test
-  void everyoneAllowedSendsOnePayload() throws Exception {
-    when(subscriptionRepository.getUserIdsByRoomId(ROOM)).thenReturn(List.of("a", "b"));
-    when(settingsRepository.getUserIdsClearedAtOrAfter(ROOM, T)).thenReturn(List.of());
-
-    broadcaster.broadcast(ROOM, messageReplyingTo(T), null);
-
-    verify(eventDispatcher, times(1)).sendWsEvent(eq(List.of("a", "b")), any(WsEvent.class));
-  }
-
-  @Test
-  void messageWithoutReplySendsSinglePayloadWithoutTouchingTheDb() throws Exception {
+  void messageWithoutReplySendsSinglePayload() throws Exception {
     when(subscriptionRepository.getUserIdsByRoomId(ROOM)).thenReturn(List.of("a", "b"));
 
     broadcaster.broadcast(
@@ -159,7 +137,18 @@ class MessageReceivedBroadcasterTest {
         null);
 
     verify(eventDispatcher, times(1)).sendWsEvent(eq(List.of("a", "b")), any(WsEvent.class));
-    verify(settingsRepository, never()).getUserIdsClearedAtOrAfter(anyString(), any());
+  }
+
+  @Test
+  void replyWhoseQuoteIsNotResolvedIsSentWithoutReplyToId() throws Exception {
+    when(subscriptionRepository.getUserIdsByRoomId(ROOM)).thenReturn(List.of("a", "b"));
+    TimelineMessageDto message = messageReplyingTo(T).repliedMessage(null);
+
+    broadcaster.broadcast(ROOM, message, null);
+
+    ArgumentCaptor<WsEvent> payload = ArgumentCaptor.forClass(WsEvent.class);
+    verify(eventDispatcher, times(1)).sendWsEvent(eq(List.of("a", "b")), payload.capture());
+    assertFalse(json(payload.getValue()).contains("replyToId"));
   }
 
   private final WsEvent event = Typing.create().roomId(ROOM).userId("a");
@@ -169,7 +158,7 @@ class MessageReceivedBroadcasterTest {
   }
 
   @Test
-  void editEventGoesOnlyToMembersWhoCanAccessTheMessage() {
+  void accessEventGoesOnlyToMembersWhoCanAccessTheItem() {
     when(subscriptionRepository.getUserIdsWhoCanAccess(ROOM, T))
         .thenReturn(List.of("early", "other"));
 
@@ -177,7 +166,6 @@ class MessageReceivedBroadcasterTest {
 
     verify(eventDispatcher, times(1)).sendWsEvent(eq(List.of("early", "other")), eq(event));
     verify(subscriptionRepository, never()).getUserIdsByRoomId(anyString());
-    verify(settingsRepository, never()).getUserIdsClearedAtOrAfter(anyString(), any());
   }
 
   @Test

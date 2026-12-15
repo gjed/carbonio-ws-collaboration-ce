@@ -17,8 +17,8 @@ public interface MessageWriteRepository {
    * file_metadata.created_at} and {@code updated_at} take the message's {@code created_at}.
    *
    * @return the outcome: {@link SendStatus#NOT_MEMBER} if the user is not a room member, {@link
-   *     SendStatus#REPLY_NOT_FOUND} if the reply target is missing, in another room or hidden by
-   *     the user's cleared history, {@link SendStatus#ID_CONFLICT} if the message ID already exists
+   *     SendStatus#REPLY_NOT_FOUND} if the reply target is missing or in another room, {@link
+   *     SendStatus#ID_CONFLICT} if the message ID already exists
    */
   SendResult sendMessage(
       String roomId,
@@ -38,11 +38,10 @@ public interface MessageWriteRepository {
       String roomId, String userId, String text, String messageId, String replyToId, String tempId);
 
   /**
-   * Edits a message text, setting edited=true. Only the original sender can edit. {@code pinned}
-   * tells whether the message is the current room pin.
+   * Edits a message text, setting edited=true. Only the original sender can edit.
    *
-   * @return the outcome: {@link EditStatus#NOT_VISIBLE} if the message is at or before the user's
-   *     cleared-history instant, {@link EditStatus#NOT_ALLOWED} if user is not a member, not the
+   * @return the outcome: {@link EditStatus#NOT_FOUND} if the user is a member and the message is
+   *     missing or in another room, {@link EditStatus#NOT_ALLOWED} if user is not a member, not the
    *     sender, or message is deleted
    */
   EditResult editMessage(String messageId, String roomId, String userId, String newText);
@@ -52,9 +51,9 @@ public interface MessageWriteRepository {
    * the pin is removed and a MESSAGE_UNPINNED system event authored by the deleter is written in
    * the same transaction.
    *
-   * @return the outcome: {@link DeleteStatus#NOT_VISIBLE} if the message is at or before the user's
-   *     cleared-history instant, {@link DeleteStatus#NOT_ALLOWED} if user is not a member, not the
-   *     sender, or message already deleted
+   * @return the outcome: {@link DeleteStatus#NOT_FOUND} if the user is a member and the message is
+   *     missing or in another room, {@link DeleteStatus#NOT_ALLOWED} if user is not a member, not
+   *     the sender, or message already deleted
    */
   DeleteResult deleteMessage(String messageId, String roomId, String userId);
 
@@ -65,8 +64,8 @@ public interface MessageWriteRepository {
    *
    * @param newAttachmentId the ID of the already-copied blob (null if no attachment)
    * @return the outcome: {@link ForwardStatus#NOT_MEMBER} if the user is not a member of either
-   *     room, {@link ForwardStatus#MESSAGE_NOT_FOUND} if the original message is missing, deleted,
-   *     in another room or hidden by the user's cleared history
+   *     room, {@link ForwardStatus#MESSAGE_NOT_FOUND} if the original message is missing, deleted
+   *     or in another room
    */
   ForwardResult forwardMessage(
       String sourceRoomId,
@@ -93,7 +92,7 @@ public interface MessageWriteRepository {
   enum EditStatus {
     EDITED,
     NOT_ALLOWED,
-    NOT_VISIBLE
+    NOT_FOUND
   }
 
   record EditResult(
@@ -101,18 +100,17 @@ public interface MessageWriteRepository {
       String messageId,
       String text,
       OffsetDateTime updatedAt,
-      OffsetDateTime createdAt,
-      boolean pinned) {
+      OffsetDateTime createdAt) {
 
     public static EditResult rejected(EditStatus status) {
-      return new EditResult(status, null, null, null, null, false);
+      return new EditResult(status, null, null, null, null);
     }
   }
 
   enum DeleteStatus {
     DELETED,
     NOT_ALLOWED,
-    NOT_VISIBLE
+    NOT_FOUND
   }
 
   record DeleteResult(

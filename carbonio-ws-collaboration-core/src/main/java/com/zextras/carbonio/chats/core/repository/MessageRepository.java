@@ -140,13 +140,12 @@ public interface MessageRepository {
 
   /**
    * Loads the reply targets of the given messages, restricted to those in the same room as the
-   * replying message and created strictly after the user's cleared history for that room.
+   * replying message.
    *
-   * @param userId user identifier
    * @param replyingMessageIds identifiers of the replying messages
-   * @return {@link List} of the visible original {@link Message}s
+   * @return {@link List} of the original {@link Message}s
    */
-  List<Message> getVisibleRepliedOriginals(String userId, Collection<String> replyingMessageIds);
+  List<Message> getRepliedOriginals(Collection<String> replyingMessageIds);
 
   /**
    * Loads messages by id with their reactions.

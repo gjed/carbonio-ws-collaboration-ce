@@ -17,7 +17,6 @@ import com.zextras.carbonio.chats.core.data.model.AttachmentsPage;
 import com.zextras.carbonio.chats.core.data.model.BulkDeleteResult;
 import com.zextras.carbonio.chats.core.data.model.FileContentAndMetadata;
 import com.zextras.carbonio.chats.core.data.model.PaginationFilter;
-import com.zextras.carbonio.chats.core.data.model.VisibilityFloor;
 import com.zextras.carbonio.chats.core.data.type.FileMetadataType;
 import com.zextras.carbonio.chats.core.exception.BadRequestException;
 import com.zextras.carbonio.chats.core.exception.ForbiddenException;
@@ -109,12 +108,7 @@ public class AttachmentServiceImpl implements AttachmentService {
       @Nullable String cursor,
       @Nullable AttachmentFilter attachmentFilter,
       UserPrincipal currentUser) {
-    VisibilityFloor floor = roomAccess.getVisibilityFloor(roomId.toString(), currentUser.getId());
-    if (floor.clearedAt() != null) {
-      attachmentFilter =
-          (attachmentFilter != null ? attachmentFilter : AttachmentFilter.create())
-              .visibleAfter(floor.clearedAt());
-    }
+    roomAccess.requireMember(roomId, currentUser);
     PaginationFilter paginationFilter = null;
     if (cursor != null) {
       try {

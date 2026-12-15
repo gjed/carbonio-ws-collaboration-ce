@@ -109,12 +109,6 @@ public class EbeanFileMetadataRepository implements FileMetadataRepository {
       eqIfNotNull(query, "userId", attachmentFilter.getUserId());
       gtIfNotNull(query, "createdAt", attachmentFilter.getCreatedAfter());
       ltIfNotNull(query, "createdAt", attachmentFilter.getCreatedBefore());
-      if (attachmentFilter.getVisibleAfter() != null) {
-        query.raw(
-            "coalesce((select m.created_at from chats.message m where m.id = ${}chat_message_id),"
-                + " ${}created_at) > ?",
-            attachmentFilter.getVisibleAfter());
-      }
       geIfNotNull(query, "originalSize", attachmentFilter.getMinSize());
       leIfNotNull(query, "originalSize", attachmentFilter.getMaxSize());
 
