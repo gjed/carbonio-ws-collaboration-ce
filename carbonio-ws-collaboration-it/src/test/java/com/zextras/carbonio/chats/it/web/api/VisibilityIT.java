@@ -45,6 +45,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -85,8 +86,8 @@ class VisibilityIT {
   private static String cToken;
 
   private static final OffsetDateTime T0 =
-      OffsetDateTime.of(2026, 1, 1, 8, 0, 0, 0, ZoneOffset.UTC);
-  private static final OffsetDateTime T1 = T0.plusHours(2);
+      OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS).minusMinutes(5);
+  private static final OffsetDateTime T1 = T0.plusMinutes(1);
   private static final OffsetDateTime T1_EVENT = T1.plusSeconds(1);
   private static final OffsetDateTime T2 = T1.plusSeconds(10);
   private static final OffsetDateTime T2_AFTER = T2.plusNanos(1_000_000);
