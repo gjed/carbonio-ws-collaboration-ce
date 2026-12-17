@@ -1,3 +1,12 @@
+## [1.16.4](https://github.com/zextras/carbonio-ws-collaboration-ce/compare/v1.16.3...v1.16.4) (2026-12-15)
+
+### Bug Fixes
+
+* **deps:** update all minor updates ([#347](https://github.com/zextras/carbonio-ws-collaboration-ce/issues/347)) ([f092bc1](https://github.com/zextras/carbonio-ws-collaboration-ce/commit/f092bc110b846d5786702c0c952102cef36a97dd))
+* **deps:** update all patch updates ([#346](https://github.com/zextras/carbonio-ws-collaboration-ce/issues/346)) ([3b885b1](https://github.com/zextras/carbonio-ws-collaboration-ce/commit/3b885b1dba69ad7ff5bc7c7594bcb52746bf52eb))
+
+## [1.16.3](https://github.com/zextras/carbonio-ws-collaboration-ce/compare/v1.16.2...v1.16.3) (2026-12-10)
+
 ## [1.16.2](https://github.com/zextras/carbonio-ws-collaboration-ce/compare/v1.16.1...v1.16.2) (2026-12-02)
 
 ### Bug Fixes

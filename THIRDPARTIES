@@ -4,7 +4,7 @@ List of third-party dependencies grouped by their license type.
     AGPL-3.0-only:
 
         * Carbonio Systemd Notify (com.zextras.carbonio:carbonio-systemd-notify:1.1.0 - https://github.com/zextras/carbonio-systemd-notify)
-        * Carbonio User Management - REST SDK (com.zextras.carbonio.user-management:carbonio-user-management-rest-sdk:1.3.9-1 - no url defined)
+        * Carbonio User Management - REST SDK (com.zextras.carbonio.user-management:carbonio-user-management-rest-sdk:1.4.12 - no url defined)
         * filestore-sdk-common (com.zextras:filestore-sdk-common:0.0.16 - https://github.com/Zextras/carbonio-storages-ce-java-sdk/filestore-sdk-common/)
         * storages-ce-sdk (com.zextras:storages-ce-sdk:0.0.16 - https://github.com/Zextras/carbonio-storages-ce-java-sdk/storages-ce-sdk/)
 
@@ -14,37 +14,36 @@ List of third-party dependencies grouped by their license type.
 
     Apache 2.0:
 
-        * error-prone annotations (com.google.errorprone:error_prone_annotations:2.49.0 - https://errorprone.info/error_prone_annotations)
+        * error-prone annotations (com.google.errorprone:error_prone_annotations:2.50.0 - https://errorprone.info/error_prone_annotations)
         * error-prone annotations (com.google.errorprone:error_prone_annotations:2.7.1 - http://nexus.sonatype.org/oss-repository-hosting.html/error_prone_parent/error_prone_annotations)
 
     Apache License 2.0:
 
+        * Bean Validation API (javax.validation:validation-api:2.0.1.Final - http://beanvalidation.org)
         * CDI APIs (jakarta.enterprise:jakarta.enterprise.cdi-api:4.1.0 - http://cdi-spec.org)
         * CDI Language Model (jakarta.enterprise:jakarta.enterprise.lang-model:4.1.0 - https://projects.eclipse.org/projects/ee4j/jakarta.enterprise.cdi-parent/jakarta.enterprise.lang-model)
-        * Hibernate Validator Engine (org.hibernate.validator:hibernate-validator:8.0.3.Final - https://hibernate.org/validator)
-        * Hibernate Validator Portable Extension (org.hibernate.validator:hibernate-validator-cdi:8.0.3.Final - https://hibernate.org/validator)
-        * Jakarta Bean Validation API (jakarta.validation:jakarta.validation-api:3.0.2 - https://beanvalidation.org)
+        * Hibernate Validator Engine (org.hibernate.validator:hibernate-validator:8.0.6.Final - https://hibernate.org/validator)
+        * Hibernate Validator Portable Extension (org.hibernate.validator:hibernate-validator-cdi:8.0.6.Final - https://hibernate.org/validator)
         * Jakarta Validation API (jakarta.validation:jakarta.validation-api:3.1.1 - https://beanvalidation.org)
         * Javassist (org.javassist:javassist:3.28.0-GA - http://www.javassist.org/)
-        * JBoss Logging 3 (org.jboss.logging:jboss-logging:3.6.0.Final - http://www.jboss.org)
         * JBoss Logging 3 (org.jboss.logging:jboss-logging:3.6.3.Final - https://www.jboss.org)
-        * JsonNullable Jackson module (org.openapitools:jackson-databind-nullable:0.2.10 - https://github.com/OpenAPITools/jackson-databind-nullable)
-        * RESTEasy CDI integration module (org.jboss.resteasy:resteasy-cdi:7.0.2.Final - https://resteasy.dev)
-        * RESTEasy Client (org.jboss.resteasy:resteasy-client:7.0.2.Final - https://resteasy.dev)
-        * RESTEasy Client API (org.jboss.resteasy:resteasy-client-api:7.0.2.Final - https://resteasy.dev)
-        * RESTEasy Core (org.jboss.resteasy:resteasy-core:7.0.2.Final - https://resteasy.dev)
-        * RESTEasy Core SPI (org.jboss.resteasy:resteasy-core-spi:7.0.2.Final - https://resteasy.dev)
-        * RESTEasy Guice (dev.resteasy.guice:resteasy-guice:1.0.0.Alpha1 - https://resteasy.dev)
-        * RESTEasy Jackson 2 Provider (org.jboss.resteasy:resteasy-jackson2-provider:7.0.2.Final - https://resteasy.dev)
-        * RESTEasy JAXB Provider (org.jboss.resteasy:resteasy-jaxb-provider:7.0.2.Final - https://resteasy.dev)
-        * RESTEasy Multipart Provider (org.jboss.resteasy:resteasy-multipart-provider:7.0.2.Final - https://resteasy.dev)
-        * RESTEasy Servlet Container Initializer (org.jboss.resteasy:resteasy-servlet-initializer:7.0.2.Final - https://resteasy.dev)
-        * RESTEasy Validator Provider (org.jboss.resteasy:resteasy-validator-provider:7.0.2.Final - https://resteasy.dev)
-        * swagger-annotations (io.swagger:swagger-annotations:1.6.16 - https://github.com/swagger-api/swagger-core/modules/swagger-annotations)
+        * JsonNullable Jackson module (org.openapitools:jackson-databind-nullable:0.2.13 - https://github.com/OpenAPITools/jackson-databind-nullable)
+        * RESTEasy CDI integration module (org.jboss.resteasy:resteasy-cdi:7.0.6.Final - https://resteasy.dev)
+        * RESTEasy Client (org.jboss.resteasy:resteasy-client:7.0.6.Final - https://resteasy.dev)
+        * RESTEasy Client API (org.jboss.resteasy:resteasy-client-api:7.0.6.Final - https://resteasy.dev)
+        * RESTEasy Core (org.jboss.resteasy:resteasy-core:7.0.6.Final - https://resteasy.dev)
+        * RESTEasy Core SPI (org.jboss.resteasy:resteasy-core-spi:7.0.6.Final - https://resteasy.dev)
+        * RESTEasy Guice (dev.resteasy.guice:resteasy-guice:1.0.0.Beta1 - https://resteasy.dev)
+        * RESTEasy Jackson 2 Provider (org.jboss.resteasy:resteasy-jackson2-provider:7.0.6.Final - https://resteasy.dev)
+        * RESTEasy JAXB Provider (org.jboss.resteasy:resteasy-jaxb-provider:7.0.6.Final - https://resteasy.dev)
+        * RESTEasy Multipart Provider (org.jboss.resteasy:resteasy-multipart-provider:7.0.6.Final - https://resteasy.dev)
+        * RESTEasy Servlet Container Initializer (org.jboss.resteasy:resteasy-servlet-initializer:7.0.6.Final - https://resteasy.dev)
+        * RESTEasy Validator Provider (org.jboss.resteasy:resteasy-validator-provider:7.0.6.Final - https://resteasy.dev)
+        * swagger-annotations (io.swagger:swagger-annotations:1.6.17 - https://github.com/swagger-api/swagger-core/modules/swagger-annotations)
         * swagger-annotations-jakarta (io.swagger.core.v3:swagger-annotations-jakarta:2.2.52 - https://github.com/swagger-api/swagger-core/modules/swagger-annotations-jakarta)
-        * swagger-core (io.swagger:swagger-core:1.6.16 - https://github.com/swagger-api/swagger-core/modules/swagger-core)
-        * swagger-jaxrs (io.swagger:swagger-jaxrs:1.6.16 - https://github.com/swagger-api/swagger-core/modules/swagger-jaxrs)
-        * swagger-models (io.swagger:swagger-models:1.6.16 - https://github.com/swagger-api/swagger-core/modules/swagger-models)
+        * swagger-core (io.swagger:swagger-core:1.6.17 - https://github.com/swagger-api/swagger-core/modules/swagger-core)
+        * swagger-jaxrs (io.swagger:swagger-jaxrs:1.6.17 - https://github.com/swagger-api/swagger-core/modules/swagger-jaxrs)
+        * swagger-models (io.swagger:swagger-models:1.6.17 - https://github.com/swagger-api/swagger-core/modules/swagger-models)
 
     Apache License, Version 2.0:
 
@@ -52,8 +51,8 @@ List of third-party dependencies grouped by their license type.
         * Apache HttpClient (org.apache.httpcomponents:httpclient:4.5.14 - http://hc.apache.org/httpcomponents-client-ga)
         * Apache HttpClient Mime (org.apache.httpcomponents:httpmime:4.5.14 - http://hc.apache.org/httpcomponents-client-ga)
         * Apache HttpCore (org.apache.httpcomponents:httpcore:4.4.16 - http://hc.apache.org/httpcomponents-core-ga)
-        * Caffeine cache (com.github.ben-manes.caffeine:caffeine:3.2.4 - https://github.com/ben-manes/caffeine)
-        * ClassMate (com.fasterxml:classmate:1.7.3 - https://github.com/FasterXML/java-classmate)
+        * Caffeine cache (com.github.ben-manes.caffeine:caffeine:3.3.1 - https://github.com/ben-manes/caffeine)
+        * ClassMate (com.fasterxml:classmate:1.8.0 - https://github.com/FasterXML/java-classmate)
         * flyway-core (org.flywaydb:flyway-core:10.22.0 - https://flywaydb.org/flyway-core)
         * flyway-database-postgresql (org.flywaydb:flyway-database-postgresql:10.22.0 - https://flywaydb.org/flyway-database-postgresql)
         * Guava: Google Core Libraries for Java (com.google.guava:guava:31.0.1-jre - https://github.com/google/guava)
@@ -77,33 +76,7 @@ List of third-party dependencies grouped by their license type.
         * Netty/Transport (io.netty:netty-transport:4.2.15.Final - https://netty.io/netty-transport/)
         * Netty/Transport/Native/Unix/Common (io.netty:netty-transport-native-unix-common:4.1.86.Final - https://netty.io/netty-transport-native-unix-common/)
         * Netty/Transport/Native/Unix/Common (io.netty:netty-transport-native-unix-common:4.2.15.Final - https://netty.io/netty-transport-native-unix-common/)
-        * SnakeYAML (org.yaml:snakeyaml:2.4 - https://bitbucket.org/snakeyaml/snakeyaml)
-
-    Apache Software License - Version 2.0:
-
-        * Core :: ALPN :: Client (org.eclipse.jetty:jetty-alpn-client:12.0.19 - https://jetty.org/jetty-core/jetty-alpn/jetty-alpn-client)
-        * Core :: EE Common (org.eclipse.jetty:jetty-ee:12.0.19 - https://jetty.org/jetty-core/jetty-ee)
-        * Core :: HTTP (org.eclipse.jetty:jetty-http:12.0.19 - https://jetty.org/jetty-core/jetty-http)
-        * Core :: HTTP Client (org.eclipse.jetty:jetty-client:12.0.19 - https://jetty.org/jetty-core/jetty-client)
-        * Core :: IO (org.eclipse.jetty:jetty-io:12.0.19 - https://jetty.org/jetty-core/jetty-io)
-        * Core :: JNDI (org.eclipse.jetty:jetty-jndi:12.0.19 - https://jetty.org/jetty-core/jetty-jndi)
-        * Core :: Plus (org.eclipse.jetty:jetty-plus:12.0.19 - https://jetty.org/jetty-core/jetty-plus)
-        * Core :: Security (org.eclipse.jetty:jetty-security:12.0.19 - https://jetty.org/jetty-core/jetty-security)
-        * Core :: Server (org.eclipse.jetty:jetty-server:12.0.19 - https://jetty.org/jetty-core/jetty-server)
-        * Core :: Sessions (org.eclipse.jetty:jetty-session:12.0.19 - https://jetty.org/jetty-core/jetty-session)
-        * Core :: Utilities (org.eclipse.jetty:jetty-util:12.0.19 - https://jetty.org/jetty-core/jetty-util)
-        * Core :: Websocket :: Client (org.eclipse.jetty.websocket:jetty-websocket-core-client:12.0.19 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-client)
-        * Core :: Websocket :: Common (org.eclipse.jetty.websocket:jetty-websocket-core-common:12.0.19 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-common)
-        * Core :: Websocket :: Server (org.eclipse.jetty.websocket:jetty-websocket-core-server:12.0.19 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-server)
-        * Core :: XML (org.eclipse.jetty:jetty-xml:12.0.19 - https://jetty.org/jetty-core/jetty-xml)
-        * EE10 :: Plus (org.eclipse.jetty.ee10:jetty-ee10-plus:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-plus)
-        * EE10 :: Servlet (org.eclipse.jetty.ee10:jetty-ee10-servlet:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-servlet)
-        * EE10 :: Servlet Annotations (org.eclipse.jetty.ee10:jetty-ee10-annotations:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-annotations)
-        * EE10 :: WebApp (org.eclipse.jetty.ee10:jetty-ee10-webapp:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-webapp)
-        * EE10 :: Websocket :: Jakarta Client (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-client:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-client)
-        * EE10 :: Websocket :: Jakarta Common (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-common:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-common)
-        * EE10 :: Websocket :: Jakarta Server (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-server:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-server)
-        * EE10 :: Websocket :: Servlet (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-servlet:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-servlet)
+        * SnakeYAML (org.yaml:snakeyaml:2.7 - https://codeberg.org/snakeyaml/snakeyaml)
 
     Apache Software License, version 2.0:
 
@@ -115,12 +88,39 @@ List of third-party dependencies grouped by their license type.
     Apache-2.0:
 
         * Apache Commons Codec (commons-codec:commons-codec:1.19.0 - https://commons.apache.org/proper/commons-codec/)
-        * Apache Commons IO (commons-io:commons-io:2.20.0 - https://commons.apache.org/proper/commons-io/)
-        * Apache Commons Lang (org.apache.commons:commons-lang3:3.20.0 - https://commons.apache.org/proper/commons-lang/)
+        * Apache Commons Codec (commons-codec:commons-codec:1.23.0 - https://commons.apache.org/proper/commons-codec/)
+        * Apache Commons IO (commons-io:commons-io:2.22.0 - https://commons.apache.org/proper/commons-io/)
+        * Apache Commons Lang (org.apache.commons:commons-lang3:3.22.0 - https://commons.apache.org/proper/commons-lang/)
         * Apache Commons Text (org.apache.commons:commons-text:1.15.0 - https://commons.apache.org/proper/commons-text)
-        * Apache James :: Mime4j :: Core (org.apache.james:apache-mime4j-core:0.8.13 - http://james.apache.org/mime4j/apache-mime4j-core)
-        * Apache James :: Mime4j :: DOM (org.apache.james:apache-mime4j-dom:0.8.13 - http://james.apache.org/mime4j/apache-mime4j-dom)
-        * Apache James :: Mime4j :: Storage (org.apache.james:apache-mime4j-storage:0.8.13 - http://james.apache.org/mime4j/apache-mime4j-storage)
+        * Apache James :: Mime4j :: Core (org.apache.james:apache-mime4j-core:0.8.15 - http://james.apache.org/mime4j/apache-mime4j-core)
+        * Apache James :: Mime4j :: DOM (org.apache.james:apache-mime4j-dom:0.8.15 - http://james.apache.org/mime4j/apache-mime4j-dom)
+        * Apache James :: Mime4j :: Storage (org.apache.james:apache-mime4j-storage:0.8.15 - http://james.apache.org/mime4j/apache-mime4j-storage)
+        * Core :: ALPN :: Client (org.eclipse.jetty:jetty-alpn-client:12.1.16 - https://jetty.org/jetty-core/jetty-alpn/jetty-alpn-client)
+        * Core :: Annotations (org.eclipse.jetty:jetty-annotations:12.1.16 - https://jetty.org/jetty-core/jetty-annotations)
+        * Core :: Compression :: Common (org.eclipse.jetty.compression:jetty-compression-common:12.1.16 - https://jetty.org/jetty-core/jetty-compression/jetty-compression-common)
+        * Core :: Compression :: Gzip Support (org.eclipse.jetty.compression:jetty-compression-gzip:12.1.16 - https://jetty.org/jetty-core/jetty-compression/jetty-compression-gzip)
+        * Core :: EE :: Web Application (org.eclipse.jetty.ee:jetty-ee-webapp:12.1.16 - https://jetty.org/jetty-core/jetty-ee/jetty-ee-webapp)
+        * Core :: HTTP (org.eclipse.jetty:jetty-http:12.1.16 - https://jetty.org/jetty-core/jetty-http)
+        * Core :: HTTP Client (org.eclipse.jetty:jetty-client:12.1.16 - https://jetty.org/jetty-core/jetty-client)
+        * Core :: IO (org.eclipse.jetty:jetty-io:12.1.16 - https://jetty.org/jetty-core/jetty-io)
+        * Core :: JNDI (org.eclipse.jetty:jetty-jndi:12.1.16 - https://jetty.org/jetty-core/jetty-jndi)
+        * Core :: Plus (org.eclipse.jetty:jetty-plus:12.1.16 - https://jetty.org/jetty-core/jetty-plus)
+        * Core :: Security (org.eclipse.jetty:jetty-security:12.1.16 - https://jetty.org/jetty-core/jetty-security)
+        * Core :: Server (org.eclipse.jetty:jetty-server:12.1.16 - https://jetty.org/jetty-core/jetty-server)
+        * Core :: Sessions (org.eclipse.jetty:jetty-session:12.1.16 - https://jetty.org/jetty-core/jetty-session)
+        * Core :: Utilities (org.eclipse.jetty:jetty-util:12.1.16 - https://jetty.org/jetty-core/jetty-util)
+        * Core :: Websocket :: Client (org.eclipse.jetty.websocket:jetty-websocket-core-client:12.1.16 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-client)
+        * Core :: Websocket :: Common (org.eclipse.jetty.websocket:jetty-websocket-core-common:12.1.16 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-common)
+        * Core :: Websocket :: Server (org.eclipse.jetty.websocket:jetty-websocket-core-server:12.1.16 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-server)
+        * Core :: XML (org.eclipse.jetty:jetty-xml:12.1.16 - https://jetty.org/jetty-core/jetty-xml)
+        * EE10 :: Plus (org.eclipse.jetty.ee10:jetty-ee10-plus:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-plus)
+        * EE10 :: Servlet (org.eclipse.jetty.ee10:jetty-ee10-servlet:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-servlet)
+        * EE10 :: Servlet Annotations (org.eclipse.jetty.ee10:jetty-ee10-annotations:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-annotations)
+        * EE10 :: WebApp (org.eclipse.jetty.ee10:jetty-ee10-webapp:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-webapp)
+        * EE10 :: Websocket :: Jakarta Client (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-client:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-client)
+        * EE10 :: Websocket :: Jakarta Common (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-common:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-common)
+        * EE10 :: Websocket :: Jakarta Server (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-server:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-server)
+        * EE10 :: Websocket :: Servlet (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-servlet:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-servlet)
         * Gson (com.google.code.gson:gson:2.13.1 - https://github.com/google/gson)
 
     BSD-2-Clause:
@@ -129,9 +129,9 @@ List of third-party dependencies grouped by their license type.
 
     BSD-3-Clause:
 
-        * asm (org.ow2.asm:asm:9.7.1 - http://asm.ow2.io/)
-        * asm-commons (org.ow2.asm:asm-commons:9.7.1 - http://asm.ow2.io/)
-        * asm-tree (org.ow2.asm:asm-tree:9.7.1 - http://asm.ow2.io/)
+        * asm (org.ow2.asm:asm:9.11.1 - http://asm.ow2.io/)
+        * asm-commons (org.ow2.asm:asm-commons:9.11.1 - http://asm.ow2.io/)
+        * asm-tree (org.ow2.asm:asm-tree:9.11.1 - http://asm.ow2.io/)
 
     CDDL + GPLv2 with classpath exception:
 
@@ -161,53 +161,58 @@ List of third-party dependencies grouped by their license type.
 
     EPL-2.0:
 
+        * Core :: ALPN :: Client (org.eclipse.jetty:jetty-alpn-client:12.1.16 - https://jetty.org/jetty-core/jetty-alpn/jetty-alpn-client)
+        * Core :: Annotations (org.eclipse.jetty:jetty-annotations:12.1.16 - https://jetty.org/jetty-core/jetty-annotations)
+        * Core :: Compression :: Common (org.eclipse.jetty.compression:jetty-compression-common:12.1.16 - https://jetty.org/jetty-core/jetty-compression/jetty-compression-common)
+        * Core :: Compression :: Gzip Support (org.eclipse.jetty.compression:jetty-compression-gzip:12.1.16 - https://jetty.org/jetty-core/jetty-compression/jetty-compression-gzip)
+        * Core :: EE :: Web Application (org.eclipse.jetty.ee:jetty-ee-webapp:12.1.16 - https://jetty.org/jetty-core/jetty-ee/jetty-ee-webapp)
+        * Core :: HTTP (org.eclipse.jetty:jetty-http:12.1.16 - https://jetty.org/jetty-core/jetty-http)
+        * Core :: HTTP Client (org.eclipse.jetty:jetty-client:12.1.16 - https://jetty.org/jetty-core/jetty-client)
+        * Core :: IO (org.eclipse.jetty:jetty-io:12.1.16 - https://jetty.org/jetty-core/jetty-io)
+        * Core :: JNDI (org.eclipse.jetty:jetty-jndi:12.1.16 - https://jetty.org/jetty-core/jetty-jndi)
+        * Core :: Plus (org.eclipse.jetty:jetty-plus:12.1.16 - https://jetty.org/jetty-core/jetty-plus)
+        * Core :: Security (org.eclipse.jetty:jetty-security:12.1.16 - https://jetty.org/jetty-core/jetty-security)
+        * Core :: Server (org.eclipse.jetty:jetty-server:12.1.16 - https://jetty.org/jetty-core/jetty-server)
+        * Core :: Sessions (org.eclipse.jetty:jetty-session:12.1.16 - https://jetty.org/jetty-core/jetty-session)
+        * Core :: Utilities (org.eclipse.jetty:jetty-util:12.1.16 - https://jetty.org/jetty-core/jetty-util)
+        * Core :: Websocket :: Client (org.eclipse.jetty.websocket:jetty-websocket-core-client:12.1.16 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-client)
+        * Core :: Websocket :: Common (org.eclipse.jetty.websocket:jetty-websocket-core-common:12.1.16 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-common)
+        * Core :: Websocket :: Server (org.eclipse.jetty.websocket:jetty-websocket-core-server:12.1.16 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-server)
+        * Core :: XML (org.eclipse.jetty:jetty-xml:12.1.16 - https://jetty.org/jetty-core/jetty-xml)
+        * EE10 :: Plus (org.eclipse.jetty.ee10:jetty-ee10-plus:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-plus)
+        * EE10 :: Servlet (org.eclipse.jetty.ee10:jetty-ee10-servlet:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-servlet)
+        * EE10 :: Servlet Annotations (org.eclipse.jetty.ee10:jetty-ee10-annotations:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-annotations)
+        * EE10 :: WebApp (org.eclipse.jetty.ee10:jetty-ee10-webapp:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-webapp)
+        * EE10 :: Websocket :: Jakarta Client (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-client:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-client)
+        * EE10 :: Websocket :: Jakarta Common (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-common:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-common)
+        * EE10 :: Websocket :: Jakarta Server (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-server:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-server)
+        * EE10 :: Websocket :: Servlet (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-servlet:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-servlet)
         * Jakarta RESTful WS API (jakarta.ws.rs:jakarta.ws.rs-api:4.0.0 - https://github.com/jakartaee/rest/jakarta.ws.rs-api)
-        * Logback Classic Module (ch.qos.logback:logback-classic:1.5.34 - http://logback.qos.ch/logback-classic)
-        * Logback Core Module (ch.qos.logback:logback-core:1.5.34 - http://logback.qos.ch/logback-core)
+        * Logback Classic Module (ch.qos.logback:logback-classic:1.6.8 - http://logback.qos.ch/logback-classic)
+        * Logback Core Module (ch.qos.logback:logback-core:1.6.8 - http://logback.qos.ch/logback-core)
 
     Eclipse Distribution License - v 1.0:
 
-        * Codemodel Core (org.glassfish.jaxb:codemodel:4.0.7 - https://eclipse-ee4j.github.io/jaxb-ri/)
+        * Codemodel Core (org.glassfish.jaxb:codemodel:4.0.9 - https://eclipse-ee4j.github.io/jaxb-ri/)
+        * DTD Parser (com.sun.xml.dtd-parser:dtd-parser:1.5.1 - https://github.com/eclipse-ee4j/jaxb-dtd-parser)
         * istack common utility code runtime (com.sun.istack:istack-commons-runtime:4.1.2 - https://projects.eclipse.org/projects/ee4j/istack-commons/istack-commons-runtime)
         * istack common utility code tools (com.sun.istack:istack-commons-tools:4.1.2 - https://projects.eclipse.org/projects/ee4j/istack-commons/istack-commons-tools)
         * Jakarta XML Binding API (jakarta.xml.bind:jakarta.xml.bind-api:3.0.1 - https://github.com/eclipse-ee4j/jaxb-api/jakarta.xml.bind-api)
         * Jakarta XML Binding API (jakarta.xml.bind:jakarta.xml.bind-api:4.0.0 - https://github.com/eclipse-ee4j/jaxb-api/jakarta.xml.bind-api)
         * JAXB Core (org.glassfish.jaxb:jaxb-core:4.0.3 - https://eclipse-ee4j.github.io/jaxb-ri/)
-        * JAXB Core (org.glassfish.jaxb:jaxb-core:4.0.7 - https://eclipse-ee4j.github.io/jaxb-ri/)
-        * JAXB JXC (org.glassfish.jaxb:jaxb-jxc:4.0.7 - https://eclipse-ee4j.github.io/jaxb-ri/)
+        * JAXB Core (org.glassfish.jaxb:jaxb-core:4.0.9 - https://eclipse-ee4j.github.io/jaxb-ri/)
+        * JAXB JXC (org.glassfish.jaxb:jaxb-jxc:4.0.9 - https://eclipse-ee4j.github.io/jaxb-ri/)
         * JAXB Runtime (org.glassfish.jaxb:jaxb-runtime:4.0.3 - https://eclipse-ee4j.github.io/jaxb-ri/)
-        * JAXB Runtime (org.glassfish.jaxb:jaxb-runtime:4.0.7 - https://eclipse-ee4j.github.io/jaxb-ri/)
-        * JAXB XJC (org.glassfish.jaxb:jaxb-xjc:4.0.7 - https://eclipse-ee4j.github.io/jaxb-ri/)
-        * RelaxNG Datatype (com.sun.xml.bind.external:relaxng-datatype:4.0.7 - https://eclipse-ee4j.github.io/jaxb-ri/)
-        * RNGOM (com.sun.xml.bind.external:rngom:4.0.7 - https://eclipse-ee4j.github.io/jaxb-ri/)
-        * TXW2 Runtime (org.glassfish.jaxb:txw2:4.0.7 - https://eclipse-ee4j.github.io/jaxb-ri/)
-        * XSOM (org.glassfish.jaxb:xsom:4.0.7 - https://eclipse-ee4j.github.io/jaxb-ri/)
+        * JAXB Runtime (org.glassfish.jaxb:jaxb-runtime:4.0.9 - https://eclipse-ee4j.github.io/jaxb-ri/)
+        * JAXB XJC (org.glassfish.jaxb:jaxb-xjc:4.0.9 - https://eclipse-ee4j.github.io/jaxb-ri/)
+        * RelaxNG Datatype (com.sun.xml.bind.external:relaxng-datatype:4.0.9 - https://eclipse-ee4j.github.io/jaxb-ri/)
+        * RNGOM (com.sun.xml.bind.external:rngom:4.0.9 - https://eclipse-ee4j.github.io/jaxb-ri/)
+        * TXW2 Runtime (org.glassfish.jaxb:txw2:4.0.9 - https://eclipse-ee4j.github.io/jaxb-ri/)
+        * XSOM (org.glassfish.jaxb:xsom:4.0.9 - https://eclipse-ee4j.github.io/jaxb-ri/)
 
-    Eclipse Public License - Version 2.0:
+    Eclipse Public License 2.0:
 
-        * Core :: ALPN :: Client (org.eclipse.jetty:jetty-alpn-client:12.0.19 - https://jetty.org/jetty-core/jetty-alpn/jetty-alpn-client)
-        * Core :: EE Common (org.eclipse.jetty:jetty-ee:12.0.19 - https://jetty.org/jetty-core/jetty-ee)
-        * Core :: HTTP (org.eclipse.jetty:jetty-http:12.0.19 - https://jetty.org/jetty-core/jetty-http)
-        * Core :: HTTP Client (org.eclipse.jetty:jetty-client:12.0.19 - https://jetty.org/jetty-core/jetty-client)
-        * Core :: IO (org.eclipse.jetty:jetty-io:12.0.19 - https://jetty.org/jetty-core/jetty-io)
-        * Core :: JNDI (org.eclipse.jetty:jetty-jndi:12.0.19 - https://jetty.org/jetty-core/jetty-jndi)
-        * Core :: Plus (org.eclipse.jetty:jetty-plus:12.0.19 - https://jetty.org/jetty-core/jetty-plus)
-        * Core :: Security (org.eclipse.jetty:jetty-security:12.0.19 - https://jetty.org/jetty-core/jetty-security)
-        * Core :: Server (org.eclipse.jetty:jetty-server:12.0.19 - https://jetty.org/jetty-core/jetty-server)
-        * Core :: Sessions (org.eclipse.jetty:jetty-session:12.0.19 - https://jetty.org/jetty-core/jetty-session)
-        * Core :: Utilities (org.eclipse.jetty:jetty-util:12.0.19 - https://jetty.org/jetty-core/jetty-util)
-        * Core :: Websocket :: Client (org.eclipse.jetty.websocket:jetty-websocket-core-client:12.0.19 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-client)
-        * Core :: Websocket :: Common (org.eclipse.jetty.websocket:jetty-websocket-core-common:12.0.19 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-common)
-        * Core :: Websocket :: Server (org.eclipse.jetty.websocket:jetty-websocket-core-server:12.0.19 - https://jetty.org/jetty-core/jetty-websocket/jetty-websocket-core-server)
-        * Core :: XML (org.eclipse.jetty:jetty-xml:12.0.19 - https://jetty.org/jetty-core/jetty-xml)
-        * EE10 :: Plus (org.eclipse.jetty.ee10:jetty-ee10-plus:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-plus)
-        * EE10 :: Servlet (org.eclipse.jetty.ee10:jetty-ee10-servlet:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-servlet)
-        * EE10 :: Servlet Annotations (org.eclipse.jetty.ee10:jetty-ee10-annotations:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-annotations)
-        * EE10 :: WebApp (org.eclipse.jetty.ee10:jetty-ee10-webapp:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-webapp)
-        * EE10 :: Websocket :: Jakarta Client (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-client:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-client)
-        * EE10 :: Websocket :: Jakarta Common (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-common:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-common)
-        * EE10 :: Websocket :: Jakarta Server (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-server:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-server)
-        * EE10 :: Websocket :: Servlet (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-servlet:12.0.19 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-servlet)
+        * RESTEasy Tracing API (org.jboss.resteasy:resteasy-tracing-api:2.0.2.Final - https://resteasy.dev)
 
     Eclipse Public License v. 2.0:
 
@@ -215,6 +220,10 @@ List of third-party dependencies grouped by their license type.
         * Jakarta Expression Language Implementation (org.glassfish:jakarta.el:5.0.0-M1 - https://projects.eclipse.org/projects/ee4j.el)
         * Jakarta WebSocket - Client API (jakarta.websocket:jakarta.websocket-client-api:2.2.0 - https://projects.eclipse.org/projects/ee4j.websocket)
         * Jakarta WebSocket - Server API (jakarta.websocket:jakarta.websocket-api:2.2.0 - https://projects.eclipse.org/projects/ee4j.websocket)
+
+    GNU General Public License, Version 2 with the Classpath Exception:
+
+        * RESTEasy Tracing API (org.jboss.resteasy:resteasy-tracing-api:2.0.2.Final - https://resteasy.dev)
 
     GNU General Public License, version 2 with the GNU Classpath Exception:
 
@@ -247,8 +256,8 @@ List of third-party dependencies grouped by their license type.
 
     LGPL-2.1-only:
 
-        * Logback Classic Module (ch.qos.logback:logback-classic:1.5.34 - http://logback.qos.ch/logback-classic)
-        * Logback Core Module (ch.qos.logback:logback-core:1.5.34 - http://logback.qos.ch/logback-core)
+        * Logback Classic Module (ch.qos.logback:logback-classic:1.6.8 - http://logback.qos.ch/logback-classic)
+        * Logback Core Module (ch.qos.logback:logback-core:1.6.8 - http://logback.qos.ch/logback-core)
 
     Lesser General Public License, version 3 or greater:
 
@@ -259,7 +268,7 @@ List of third-party dependencies grouped by their license type.
 
     MIT:
 
-        * SLF4J API Module (org.slf4j:slf4j-api:2.0.18 - http://www.slf4j.org)
+        * SLF4J API Module (org.slf4j:slf4j-api:2.0.20 - http://www.slf4j.org)
 
     MIT-0:
 
@@ -286,12 +295,10 @@ List of third-party dependencies grouped by their license type.
     The Apache Software License, Version 2.0:
 
         * Apache Commons Logging (commons-logging:commons-logging:1.2 - http://commons.apache.org/proper/commons-logging/)
-        * asyncutil (com.ibm.async:asyncutil:0.1.0 - http://github.com/ibm/java-async-util)
         * avaje-applog (io.avaje:avaje-applog:1.0 - https://avaje.io/avaje-applog)
         * avaje-applog-slf4j (io.avaje:avaje-applog-slf4j:1.0 - https://avaje.io/avaje-applog-slf4j)
         * avaje-config (io.avaje:avaje-config:4.0 - https://avaje.io/avaje-config)
         * avaje-lang (io.avaje:avaje-lang:1.1 - https://avaje.io/avaje-lang)
-        * Bean Validation API (javax.validation:validation-api:1.1.0.Final - http://beanvalidation.org)
         * classpath-scanner (io.avaje:classpath-scanner:7.1 - http://www.avaje.org/classpath-scanner)
         * classpath-scanner-api (io.avaje:classpath-scanner-api:7.1 - http://www.avaje.org/classpath-scanner-api)
         * consul-client (com.orbitz.consul:consul-client:1.5.3 - http://maven.apache.org)
@@ -318,16 +325,16 @@ List of third-party dependencies grouped by their license type.
         * IntelliJ IDEA Annotations (org.jetbrains:annotations:13.0 - http://www.jetbrains.org)
         * J2ObjC Annotations (com.google.j2objc:j2objc-annotations:1.3 - https://github.com/google/j2objc/)
         * Jackson datatype: Guava (com.fasterxml.jackson.datatype:jackson-datatype-guava:2.12.0 - https://github.com/FasterXML/jackson-datatypes-collections)
-        * Jackson datatype: jdk8 (com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.21.2 - https://github.com/FasterXML/jackson-modules-java8/jackson-datatype-jdk8)
-        * Jackson datatype: JSR310 (com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.22.0 - https://github.com/FasterXML/jackson-modules-java8/jackson-datatype-jsr310)
-        * Jackson Jakarta-RS: base (com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-base:2.21.2 - https://github.com/FasterXML/jackson-jakarta-rs-providers/jackson-jakarta-rs-base)
-        * Jackson Jakarta-RS: JSON (com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:2.21.2 - https://github.com/FasterXML/jackson-jakarta-rs-providers/jackson-jakarta-rs-json-provider)
-        * Jackson module: Jakarta XML Bind Annotations (jakarta.xml.bind) (com.fasterxml.jackson.module:jackson-module-jakarta-xmlbind-annotations:2.21.2 - https://github.com/FasterXML/jackson-modules-base)
-        * Jackson-annotations (com.fasterxml.jackson.core:jackson-annotations:2.22 - https://github.com/FasterXML/jackson)
-        * Jackson-core (com.fasterxml.jackson.core:jackson-core:2.22.0 - https://github.com/FasterXML/jackson-core)
-        * jackson-databind (com.fasterxml.jackson.core:jackson-databind:2.22.0 - https://github.com/FasterXML/jackson)
+        * Jackson datatype: jdk8 (com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.21.8 - https://github.com/FasterXML/jackson-modules-java8/jackson-datatype-jdk8)
+        * Jackson datatype: JSR310 (com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.0 - https://github.com/FasterXML/jackson-modules-java8/jackson-datatype-jsr310)
+        * Jackson Jakarta-RS: base (com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-base:2.21.8 - https://github.com/FasterXML/jackson-jakarta-rs-providers/jackson-jakarta-rs-base)
+        * Jackson Jakarta-RS: JSON (com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:2.21.8 - https://github.com/FasterXML/jackson-jakarta-rs-providers/jackson-jakarta-rs-json-provider)
+        * Jackson module: Jakarta XML Bind Annotations (jakarta.xml.bind) (com.fasterxml.jackson.module:jackson-module-jakarta-xmlbind-annotations:2.21.8 - https://github.com/FasterXML/jackson-modules-base)
+        * Jackson-annotations (com.fasterxml.jackson.core:jackson-annotations:2.23 - https://github.com/FasterXML/jackson)
+        * Jackson-core (com.fasterxml.jackson.core:jackson-core:2.23.0 - https://github.com/FasterXML/jackson-core)
+        * jackson-databind (com.fasterxml.jackson.core:jackson-databind:2.23.0 - https://github.com/FasterXML/jackson)
         * Jackson-dataformat-TOML (com.fasterxml.jackson.dataformat:jackson-dataformat-toml:2.15.2 - https://github.com/FasterXML/jackson-dataformats-text)
-        * Jackson-dataformat-YAML (com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.19.0 - https://github.com/FasterXML/jackson-dataformats-text)
+        * Jackson-dataformat-YAML (com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.23.0 - https://github.com/FasterXML/jackson-dataformats-text)
         * Jakarta Dependency Injection (jakarta.inject:jakarta.inject-api:2.0.1 - https://github.com/eclipse-ee4j/injection-api)
         * jakarta-persistence-api (io.ebean:jakarta-persistence-api:3.0 - https://avaje.io/jakarta-persistence-api)
         * JetBrains Java Annotations (org.jetbrains:annotations:17.0.0 - https://github.com/JetBrains/java-annotations)
@@ -345,7 +352,7 @@ List of third-party dependencies grouped by their license type.
 
     Unknown license:
 
-        * Carbonio Preview CE - REST SDK (com.zextras.carbonio.preview:carbonio-preview-ce-rest-sdk:3.1.7-1 - no url defined)
+        * Carbonio Preview CE - REST SDK (com.zextras.carbonio.preview:carbonio-preview-ce-rest-sdk:3.1.13-1 - no url defined)
 
     WTFPL:
 
