@@ -128,3 +128,9 @@ path = ["gradlew", "gradle/wrapper/gradle-wrapper.jar", "gradle/wrapper/gradle-w
 precedence = "aggregate"
 SPDX-FileCopyrightText = "Gradle Inc."
 SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "docs/metrics.md"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Zextras"
+SPDX-License-Identifier = "AGPL-3.0-only"
