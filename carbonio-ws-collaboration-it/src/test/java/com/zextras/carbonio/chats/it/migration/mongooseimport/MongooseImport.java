@@ -62,8 +62,6 @@ public final class MongooseImport {
             .schemas("chats")
             .dataSource(database.jdbcUrl(targetDatabase), database.user(), database.password())
             .validateMigrationNaming(true)
-            .lockRetryCount(-1)
-            .group(true)
             .javaMigrations(
                 new V1_4_2__backfill_attachment_ids(source),
                 new V2_0_1__migrate_mongoose_data(source, RUN_KEY.clone()))

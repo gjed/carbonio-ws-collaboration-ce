@@ -135,10 +135,7 @@ public class DatabaseModule extends AbstractModule {
             .schemas("chats")
             .dataSource(dataSource)
             .validateMigrationNaming(true)
-            .lockRetryCount(-1)
             .callbacks(new MigrationProgressCallback())
-            // One transaction for all pending migrations: a failed upgrade changes nothing.
-            .group(true)
             .javaMigrations(javaMigrations(credentials).toArray(JavaMigration[]::new))
             .load();
     // Session lock on the migration connection: the default xact lock idles on a second connection
