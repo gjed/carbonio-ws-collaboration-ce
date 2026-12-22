@@ -136,7 +136,11 @@ public class MeetingServiceImpl implements MeetingService {
       return meeting;
     }
 
-    Meeting updatedMeeting = activateMeeting(meeting);
+    Optional<Meeting> activated = activateMeeting(meeting);
+    if (activated.isEmpty()) {
+      return meeting;
+    }
+    Meeting updatedMeeting = activated.get();
     chatsMetrics.meetingStarted(updatedMeeting.getMeetingType());
 
     notifyMeetingStarted(user, room, updatedMeeting);
@@ -229,7 +233,7 @@ public class MeetingServiceImpl implements MeetingService {
                 new NotFoundException(String.format("Meeting with id '%s' not found", meetingId)));
   }
 
-  private Meeting activateMeeting(Meeting meeting) {
+  private Optional<Meeting> activateMeeting(Meeting meeting) {
     videoServerService.startMeeting(meeting.getId());
     return meetingRepository.markStarted(meeting);
   }

@@ -59,11 +59,17 @@ public class EbeanMeetingRepository implements MeetingRepository {
   }
 
   @Override
-  public Meeting markStarted(Meeting meeting) {
-    meeting.active(true);
-    TimedUpdate.update(db, meeting, "startedAt = clock_timestamp()");
+  public Optional<Meeting> markStarted(Meeting meeting) {
+    int updated =
+        db.update(Meeting.class)
+            .set("active", true)
+            .setRaw("startedAt = clock_timestamp()")
+            .where()
+            .idEq(meeting.getId())
+            .eq("active", false)
+            .update();
     db.refresh(meeting);
-    return meeting;
+    return updated == 1 ? Optional.of(meeting) : Optional.empty();
   }
 
   @Override

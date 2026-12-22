@@ -7,6 +7,7 @@ package com.zextras.carbonio.chats.core.service.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -289,7 +290,7 @@ class MeetingServiceImplTest {
               .active(true);
       String xmppMessage = "xmpp-message";
       when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
-      when(meetingRepository.markStarted(meeting)).thenReturn(updatedMeeting);
+      when(meetingRepository.markStarted(meeting)).thenReturn(Optional.of(updatedMeeting));
       when(roomAccess.loadForMember(roomId, currentUser))
           .thenReturn(
               Room.create()
@@ -327,13 +328,14 @@ class MeetingServiceImplTest {
       when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
       when(meetingRepository.markStarted(meeting))
           .thenReturn(
-              Meeting.create()
-                  .roomId(roomId.toString())
-                  .name("test")
-                  .meetingType(MeetingType.SCHEDULED)
-                  .id(meetingId.toString())
-                  .startedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
-                  .active(true));
+              Optional.of(
+                  Meeting.create()
+                      .roomId(roomId.toString())
+                      .name("test")
+                      .meetingType(MeetingType.SCHEDULED)
+                      .id(meetingId.toString())
+                      .startedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
+                      .active(true)));
       when(roomAccess.loadForMember(roomId, currentUser))
           .thenReturn(
               Room.create()
@@ -343,6 +345,33 @@ class MeetingServiceImplTest {
 
       assertEquals(1.0, meetingsStarted("scheduled"));
       assertEquals(0.0, meetingsStarted("permanent"));
+    }
+
+    @Test
+    @DisplayName("A start that lost the race to a concurrent start is not counted nor notified")
+    void startMeeting_alreadyActivatedByConcurrentStart() {
+      UserPrincipal currentUser = UserPrincipal.create(user1Id);
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting meeting =
+          Meeting.create()
+              .roomId(roomId.toString())
+              .name("test")
+              .meetingType(MeetingType.PERMANENT)
+              .id(meetingId.toString())
+              .active(false);
+      when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
+      when(meetingRepository.markStarted(meeting)).thenReturn(Optional.empty());
+      when(roomAccess.loadForMember(roomId, currentUser))
+          .thenReturn(
+              Room.create()
+                  .subscriptions(List.of(Subscription.create().userId(user1Id.toString()))));
+
+      Meeting result = meetingService.startMeeting(currentUser, meetingId);
+
+      assertSame(meeting, result);
+      assertEquals(0.0, meetingsStarted("permanent"));
+      verifyNoInteractions(eventDispatcher);
     }
 
     @Test
@@ -367,7 +396,7 @@ class MeetingServiceImplTest {
               .startedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
               .active(true);
       when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
-      when(meetingRepository.markStarted(meeting)).thenReturn(updatedMeeting);
+      when(meetingRepository.markStarted(meeting)).thenReturn(Optional.of(updatedMeeting));
       when(roomAccess.loadForMember(roomId, currentUser))
           .thenReturn(
               Room.create()
@@ -1246,7 +1275,8 @@ class MeetingServiceImplTest {
               .id(meetingId.toString())
               .active(false);
       when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
-      when(meetingRepository.markStarted(any(Meeting.class))).thenAnswer(i -> i.getArgument(0));
+      when(meetingRepository.markStarted(any(Meeting.class)))
+          .thenAnswer(i -> Optional.of(i.getArgument(0)));
       when(roomAccess.loadForMember(roomId, currentUser))
           .thenReturn(
               Room.create()
@@ -1372,7 +1402,8 @@ class MeetingServiceImplTest {
               .startedAt(OffsetDateTime.parse("2022-01-01T10:00:00Z"))
               .active(false);
       when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
-      when(meetingRepository.markStarted(any(Meeting.class))).thenAnswer(i -> i.getArgument(0));
+      when(meetingRepository.markStarted(any(Meeting.class)))
+          .thenAnswer(i -> Optional.of(i.getArgument(0)));
       when(meetingRepository.update(any(Meeting.class))).thenAnswer(i -> i.getArgument(0));
       when(roomAccess.loadForMember(roomId, currentUser))
           .thenReturn(

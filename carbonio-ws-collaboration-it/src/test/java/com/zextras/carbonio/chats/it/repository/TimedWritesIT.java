@@ -196,11 +196,18 @@ class TimedWritesIT {
 
     Meeting meeting = meetingRepository.getById(meetingId.toString()).orElseThrow();
     assertNull(meeting.getStartedAt());
-    meeting = meetingRepository.markStarted(meeting);
+    meeting = meetingRepository.markStarted(meeting).orElseThrow();
     assertTrue(meeting.getActive());
+    OffsetDateTime startedAt = meeting.getStartedAt();
     assertEquals(
-        meeting.getStartedAt().toInstant(),
+        startedAt.toInstant(),
         time("SELECT started_at AS t FROM chats.meeting WHERE id = ?", meetingId.toString())
             .toInstant());
+
+    Meeting stale = meetingRepository.getById(meetingId.toString()).orElseThrow();
+    stale.active(false);
+    assertTrue(meetingRepository.markStarted(stale).isEmpty());
+    assertTrue(stale.getActive());
+    assertEquals(startedAt.toInstant(), stale.getStartedAt().toInstant());
   }
 }
