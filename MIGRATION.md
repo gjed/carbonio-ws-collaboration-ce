@@ -524,6 +524,10 @@ Upgrade procedure (administrators):
     `systemctl status`. If nothing progresses for 10 minutes the extension stops and systemd kills and restarts the
     service. Override the window and the stall limit with `WSC_MIGRATION_EXTEND_SECONDS` and
     `WSC_MIGRATION_STALL_SECONDS` (environment of the unit).
+    Each Flyway migration commits on its own: after a failed start the next start resumes from the migration
+    that failed. With several WSC nodes one node runs the migrations; the others wait about 50 s for the
+    Flyway lock, exit with `Number of retries exceeded while attempting to acquire PostgreSQL advisory lock`
+    and are restarted by systemd until the migrations are done. These errors are expected.
 11. Rollback to 1.x: stop the service on every node, then run the installed script
     `/usr/share/carbonio/carbonio-ws-collaboration/rollback-2.0-to-1.x.sql` on the WSC database BEFORE reinstalling
     the 1.x package (the downgrade removes the file). From root's shell:
@@ -532,7 +536,9 @@ Upgrade procedure (administrators):
     package and start `carbonio-message-dispatcher` and `carbonio-push-connector` again. On RHEL move
     `/etc/zextras/service-discover/carbonio-ws-collaboration.hcl` away before `dnf downgrade`, so the 1.x package
     installs its own (otherwise RPM keeps the 2.0 file and writes the 1.x one as `.rpmnew`); on Ubuntu install the
-    1.x deb with `-o Dpkg::Options::=--force-confask -o Dpkg::Options::=--force-confnew`. The script refuses to run (and changes nothing) if `chats_v1` is missing; it
-    drops every 2.x table, moves the 1.x tables back from `chats_v1` to `chats`, drops `chats_v1` and removes the 2.x
+    1.x deb with `-o Dpkg::Options::=--force-confask -o Dpkg::Options::=--force-confnew`. The script refuses to run (and changes nothing) if `chats_v1` is missing; that is
+    expected only after an upgrade that failed before `2.0.0` was applied: the database is still 1.x and needs no
+    script. It works the same after a completed upgrade and after one that stopped halfway (for example an import
+    that failed after `2.0.0` moved the 1.x tables to `chats_v1`): it drops every 2.x table, moves the 1.x tables back from `chats_v1` to `chats`, drops `chats_v1` and removes the 2.x
     Flyway history: the 1.x tables are exactly as they were before the upgrade, so anything changed on 2.x (rooms,
     members, settings, messages) is lost. Messages and other items written on 2.x are not visible to 1.x.

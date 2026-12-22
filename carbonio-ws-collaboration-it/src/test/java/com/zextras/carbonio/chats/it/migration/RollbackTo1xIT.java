@@ -327,6 +327,33 @@ class RollbackTo1xIT {
   }
 
   @Test
+  @DisplayName(
+      "An upgrade that stopped after 2.0.0, before the import, is rolled back the same way")
+  void restoresThe1xDatabaseAfterAnUpgradeStoppedHalfway() throws Exception {
+    flyway("1.4.1").migrate();
+    insert1xData();
+    List<String> schemaBefore = dump("--schema-only");
+    List<String> dumpBefore = dump();
+    Map<String, String> dataBefore = data();
+
+    flyway("2.0.0").migrate();
+    assertEquals(
+        List.of("2.0.0"),
+        query("SELECT version FROM chats.flyway_schema_history WHERE version LIKE '2.%'"));
+    rollback();
+
+    assertEquals(schemaBefore, dump("--schema-only"));
+    assertEquals(dumpBefore, dump());
+    assertEquals(dataBefore, data());
+    assertEquals(List.of("true"), query("SELECT (to_regnamespace('chats_v1') IS NULL)::text"));
+    assertEquals(
+        List.of(),
+        query(
+            "SELECT s.setconfig::text FROM pg_db_role_setting s JOIN pg_roles r ON r.oid ="
+                + " s.setrole WHERE r.rolname = 'carbonio-ws-collaboration-db'"));
+  }
+
+  @Test
   @DisplayName("Every 1.x row and column is copied to the 2.x table, times converted")
   void copiesEveryColumnOfEveryTable() throws Exception {
     flyway("1.4.1").migrate();

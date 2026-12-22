@@ -229,27 +229,20 @@ class SourceAvailabilityIT {
                 "the failure must be detected before any row is written"),
         () ->
             assertEquals(
-                0,
-                chats.count(
-                    "SELECT count(*) FROM chats.flyway_schema_history WHERE version LIKE '2.%'"),
-                "no 2.x migration is recorded: the whole upgrade rolled back"),
+                1, successRows(chats, "2.0.0"), "2.0.0 commits on its own and stays applied"),
         () ->
             assertEquals(
                 0,
                 chats.count(
-                    "SELECT count(*) FROM pg_tables WHERE schemaname = 'chats'"
-                        + " AND tablename = 'message'"),
-                "the 2.0.0 tables are rolled back too"),
+                    "SELECT count(*) FROM chats.flyway_schema_history WHERE version LIKE '2.%'"
+                        + " AND version <> '2.0.0'"),
+                "the import is not recorded: the next start runs it again"),
         () ->
             assertEquals(
-                "",
-                chats
-                    .query(
-                        "SELECT coalesce(array_to_string(rolconfig, ','), '') FROM pg_roles"
-                            + " WHERE rolname = 'carbonio-ws-collaboration-db'",
-                        rs -> rs.getString(1))
-                    .get(0),
-                "the role settings of 2.0.0 are rolled back too"),
+                0,
+                chats.count("SELECT count(*) FROM chats.flyway_schema_history WHERE NOT success"),
+                "no failed history row is left to repair"),
+        () -> assertNothingImported(chats, 0),
         () -> assertTargetUntouched(before, run.targetDatabase()),
         () -> assertNoDumpTextInOutput(run));
   }
@@ -582,8 +575,6 @@ class SourceAvailabilityIT {
               .schemas("chats")
               .dataSource(database.jdbcUrl(target), database.user(), database.password())
               .validateMigrationNaming(true)
-              .lockRetryCount(-1)
-              .group(true)
               .javaMigrations(new V1_4_2__backfill_attachment_ids(database.sourceCredentials()))
               .target("2.0.0")
               .load();
