@@ -155,7 +155,7 @@ class RoomServiceImplTest {
   }
 
   private double roomsCreated(String type) {
-    return meterRegistry.get("carbonio.wsc.rooms.created").tag("type", type).counter().count();
+    return meterRegistry.get("carbonio.wsc.room.creations").tag("type", type).counter().count();
   }
 
   private void insertIncreasesCreatedAt() {

@@ -20,7 +20,7 @@ import java.util.Map;
 @Singleton
 public class ChatsMetrics {
 
-  private static final String ROOMS_CREATED = "carbonio.wsc.rooms.created";
+  private static final String ROOMS_CREATED = "carbonio.wsc.room.creations";
   private static final String MESSAGES_SENT = "carbonio.wsc.messages.sent";
   private static final String MESSAGES_MODIFIED = "carbonio.wsc.messages.modified";
   private static final String REACTIONS = "carbonio.wsc.reactions";

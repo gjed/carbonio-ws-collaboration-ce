@@ -41,7 +41,7 @@ class ChatsMetricsTest {
   @Test
   void everyLabelCombinationIsPreregisteredAtZero() {
     for (RoomType type : RoomType.values()) {
-      assertEquals(0.0, count("carbonio.wsc.rooms.created", "type", ChatsMetrics.label(type)));
+      assertEquals(0.0, count("carbonio.wsc.room.creations", "type", ChatsMetrics.label(type)));
     }
     for (MessageKind kind : MessageKind.values()) {
       assertEquals(0.0, count("carbonio.wsc.messages.sent", "kind", ChatsMetrics.label(kind)));
@@ -85,8 +85,8 @@ class ChatsMetricsTest {
     metrics.participantJoined(UserType.GUEST);
     metrics.attachmentDownloaded();
 
-    assertEquals(1.0, count("carbonio.wsc.rooms.created", "type", "temporary"));
-    assertEquals(0.0, count("carbonio.wsc.rooms.created", "type", "group"));
+    assertEquals(1.0, count("carbonio.wsc.room.creations", "type", "temporary"));
+    assertEquals(0.0, count("carbonio.wsc.room.creations", "type", "group"));
     assertEquals(1.0, count("carbonio.wsc.messages.sent", "kind", "reply"));
     assertEquals(1.0, count("carbonio.wsc.messages.modified", "operation", "delete"));
     assertEquals(1.0, count("carbonio.wsc.reactions", "operation", "change"));

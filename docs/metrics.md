@@ -33,7 +33,7 @@ rejections, repeated requests that change nothing and rolled-back operations are
 
 | Meter | Labels | Counts |
 |---|---|---|
-| `carbonio.wsc.rooms.created` | `type`: `group`, `one_to_one`, `temporary` | Rooms created through the API. |
+| `carbonio.wsc.room.creations` | `type`: `group`, `one_to_one`, `temporary` | Rooms created through the API. |
 | `carbonio.wsc.messages.sent` | `kind`: `text`, `reply`, `attachment`, `forwarded` | Messages persisted, one per message. Precedence when several apply: `forwarded`, `attachment`, `reply`, `text`. A resend with a `tempId` that was already stored returns the first message and is not counted. A bulk forward counts one per forwarded message, also when a later one fails. |
 | `carbonio.wsc.messages.modified` | `operation`: `edit`, `delete` | Messages edited or deleted. An edit with unchanged text is still an edit. |
 | `carbonio.wsc.reactions` | `operation`: `add`, `change`, `remove` | A first reaction, a reaction replaced by another emoji, a reaction removed. Setting the same emoji again is not counted. The emoji is never a label. |
