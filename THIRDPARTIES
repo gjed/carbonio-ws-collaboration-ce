@@ -4,7 +4,7 @@ List of third-party dependencies grouped by their license type.
     AGPL-3.0-only:
 
         * Carbonio Systemd Notify (com.zextras.carbonio:carbonio-systemd-notify:1.1.0 - https://github.com/zextras/carbonio-systemd-notify)
-        * Carbonio User Management - REST SDK (com.zextras.carbonio.user-management:carbonio-user-management-rest-sdk:1.4.12 - no url defined)
+        * Carbonio User Management - REST SDK (com.zextras.carbonio.user-management:carbonio-user-management-rest-sdk:1.4.19 - no url defined)
         * filestore-sdk-common (com.zextras:filestore-sdk-common:0.0.16 - https://github.com/Zextras/carbonio-storages-ce-java-sdk/filestore-sdk-common/)
         * storages-ce-sdk (com.zextras:storages-ce-sdk:0.0.16 - https://github.com/Zextras/carbonio-storages-ce-java-sdk/storages-ce-sdk/)
 
@@ -28,17 +28,17 @@ List of third-party dependencies grouped by their license type.
         * Javassist (org.javassist:javassist:3.28.0-GA - http://www.javassist.org/)
         * JBoss Logging 3 (org.jboss.logging:jboss-logging:3.6.3.Final - https://www.jboss.org)
         * JsonNullable Jackson module (org.openapitools:jackson-databind-nullable:0.2.13 - https://github.com/OpenAPITools/jackson-databind-nullable)
-        * RESTEasy CDI integration module (org.jboss.resteasy:resteasy-cdi:7.0.6.Final - https://resteasy.dev)
-        * RESTEasy Client (org.jboss.resteasy:resteasy-client:7.0.6.Final - https://resteasy.dev)
-        * RESTEasy Client API (org.jboss.resteasy:resteasy-client-api:7.0.6.Final - https://resteasy.dev)
-        * RESTEasy Core (org.jboss.resteasy:resteasy-core:7.0.6.Final - https://resteasy.dev)
-        * RESTEasy Core SPI (org.jboss.resteasy:resteasy-core-spi:7.0.6.Final - https://resteasy.dev)
+        * RESTEasy CDI integration module (org.jboss.resteasy:resteasy-cdi:7.0.7.Final - https://resteasy.dev)
+        * RESTEasy Client (org.jboss.resteasy:resteasy-client:7.0.7.Final - https://resteasy.dev)
+        * RESTEasy Client API (org.jboss.resteasy:resteasy-client-api:7.0.7.Final - https://resteasy.dev)
+        * RESTEasy Core (org.jboss.resteasy:resteasy-core:7.0.7.Final - https://resteasy.dev)
+        * RESTEasy Core SPI (org.jboss.resteasy:resteasy-core-spi:7.0.7.Final - https://resteasy.dev)
         * RESTEasy Guice (dev.resteasy.guice:resteasy-guice:1.0.0.Beta1 - https://resteasy.dev)
-        * RESTEasy Jackson 2 Provider (org.jboss.resteasy:resteasy-jackson2-provider:7.0.6.Final - https://resteasy.dev)
-        * RESTEasy JAXB Provider (org.jboss.resteasy:resteasy-jaxb-provider:7.0.6.Final - https://resteasy.dev)
-        * RESTEasy Multipart Provider (org.jboss.resteasy:resteasy-multipart-provider:7.0.6.Final - https://resteasy.dev)
-        * RESTEasy Servlet Container Initializer (org.jboss.resteasy:resteasy-servlet-initializer:7.0.6.Final - https://resteasy.dev)
-        * RESTEasy Validator Provider (org.jboss.resteasy:resteasy-validator-provider:7.0.6.Final - https://resteasy.dev)
+        * RESTEasy Jackson 2 Provider (org.jboss.resteasy:resteasy-jackson2-provider:7.0.7.Final - https://resteasy.dev)
+        * RESTEasy JAXB Provider (org.jboss.resteasy:resteasy-jaxb-provider:7.0.7.Final - https://resteasy.dev)
+        * RESTEasy Multipart Provider (org.jboss.resteasy:resteasy-multipart-provider:7.0.7.Final - https://resteasy.dev)
+        * RESTEasy Servlet Container Initializer (org.jboss.resteasy:resteasy-servlet-initializer:7.0.7.Final - https://resteasy.dev)
+        * RESTEasy Validator Provider (org.jboss.resteasy:resteasy-validator-provider:7.0.7.Final - https://resteasy.dev)
         * swagger-annotations (io.swagger:swagger-annotations:1.6.17 - https://github.com/swagger-api/swagger-core/modules/swagger-annotations)
         * swagger-annotations-jakarta (io.swagger.core.v3:swagger-annotations-jakarta:2.2.52 - https://github.com/swagger-api/swagger-core/modules/swagger-annotations-jakarta)
         * swagger-core (io.swagger:swagger-core:1.6.17 - https://github.com/swagger-api/swagger-core/modules/swagger-core)
@@ -92,9 +92,9 @@ List of third-party dependencies grouped by their license type.
         * Apache Commons IO (commons-io:commons-io:2.22.0 - https://commons.apache.org/proper/commons-io/)
         * Apache Commons Lang (org.apache.commons:commons-lang3:3.22.0 - https://commons.apache.org/proper/commons-lang/)
         * Apache Commons Text (org.apache.commons:commons-text:1.15.0 - https://commons.apache.org/proper/commons-text)
-        * Apache James :: Mime4j :: Core (org.apache.james:apache-mime4j-core:0.8.15 - http://james.apache.org/mime4j/apache-mime4j-core)
-        * Apache James :: Mime4j :: DOM (org.apache.james:apache-mime4j-dom:0.8.15 - http://james.apache.org/mime4j/apache-mime4j-dom)
-        * Apache James :: Mime4j :: Storage (org.apache.james:apache-mime4j-storage:0.8.15 - http://james.apache.org/mime4j/apache-mime4j-storage)
+        * Apache James :: Mime4j :: Core (org.apache.james:apache-mime4j-core:0.8.16 - http://james.apache.org/mime4j/apache-mime4j-core)
+        * Apache James :: Mime4j :: DOM (org.apache.james:apache-mime4j-dom:0.8.16 - http://james.apache.org/mime4j/apache-mime4j-dom)
+        * Apache James :: Mime4j :: Storage (org.apache.james:apache-mime4j-storage:0.8.16 - http://james.apache.org/mime4j/apache-mime4j-storage)
         * Core :: ALPN :: Client (org.eclipse.jetty:jetty-alpn-client:12.1.16 - https://jetty.org/jetty-core/jetty-alpn/jetty-alpn-client)
         * Core :: Annotations (org.eclipse.jetty:jetty-annotations:12.1.16 - https://jetty.org/jetty-core/jetty-annotations)
         * Core :: Compression :: Common (org.eclipse.jetty.compression:jetty-compression-common:12.1.16 - https://jetty.org/jetty-core/jetty-compression/jetty-compression-common)
@@ -188,8 +188,8 @@ List of third-party dependencies grouped by their license type.
         * EE10 :: Websocket :: Jakarta Server (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-jakarta-server:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-jakarta-server)
         * EE10 :: Websocket :: Servlet (org.eclipse.jetty.ee10.websocket:jetty-ee10-websocket-servlet:12.1.16 - https://jetty.org/jetty-ee10/jetty-ee10-websocket/jetty-ee10-websocket-servlet)
         * Jakarta RESTful WS API (jakarta.ws.rs:jakarta.ws.rs-api:4.0.0 - https://github.com/jakartaee/rest/jakarta.ws.rs-api)
-        * Logback Classic Module (ch.qos.logback:logback-classic:1.6.8 - http://logback.qos.ch/logback-classic)
-        * Logback Core Module (ch.qos.logback:logback-core:1.6.8 - http://logback.qos.ch/logback-core)
+        * Logback Classic Module (ch.qos.logback:logback-classic:1.6.10 - http://logback.qos.ch/logback-classic)
+        * Logback Core Module (ch.qos.logback:logback-core:1.6.10 - http://logback.qos.ch/logback-core)
 
     Eclipse Distribution License - v 1.0:
 
@@ -256,8 +256,8 @@ List of third-party dependencies grouped by their license type.
 
     LGPL-2.1-only:
 
-        * Logback Classic Module (ch.qos.logback:logback-classic:1.6.8 - http://logback.qos.ch/logback-classic)
-        * Logback Core Module (ch.qos.logback:logback-core:1.6.8 - http://logback.qos.ch/logback-core)
+        * Logback Classic Module (ch.qos.logback:logback-classic:1.6.10 - http://logback.qos.ch/logback-classic)
+        * Logback Core Module (ch.qos.logback:logback-core:1.6.10 - http://logback.qos.ch/logback-core)
 
     Lesser General Public License, version 3 or greater:
 
@@ -325,14 +325,14 @@ List of third-party dependencies grouped by their license type.
         * IntelliJ IDEA Annotations (org.jetbrains:annotations:13.0 - http://www.jetbrains.org)
         * J2ObjC Annotations (com.google.j2objc:j2objc-annotations:1.3 - https://github.com/google/j2objc/)
         * Jackson datatype: Guava (com.fasterxml.jackson.datatype:jackson-datatype-guava:2.12.0 - https://github.com/FasterXML/jackson-datatypes-collections)
-        * Jackson datatype: jdk8 (com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.21.8 - https://github.com/FasterXML/jackson-modules-java8/jackson-datatype-jdk8)
-        * Jackson datatype: JSR310 (com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.0 - https://github.com/FasterXML/jackson-modules-java8/jackson-datatype-jsr310)
-        * Jackson Jakarta-RS: base (com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-base:2.21.8 - https://github.com/FasterXML/jackson-jakarta-rs-providers/jackson-jakarta-rs-base)
-        * Jackson Jakarta-RS: JSON (com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:2.21.8 - https://github.com/FasterXML/jackson-jakarta-rs-providers/jackson-jakarta-rs-json-provider)
-        * Jackson module: Jakarta XML Bind Annotations (jakarta.xml.bind) (com.fasterxml.jackson.module:jackson-module-jakarta-xmlbind-annotations:2.21.8 - https://github.com/FasterXML/jackson-modules-base)
+        * Jackson datatype: jdk8 (com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.21.9 - https://github.com/FasterXML/jackson-modules-java8/jackson-datatype-jdk8)
+        * Jackson datatype: JSR310 (com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.1 - https://github.com/FasterXML/jackson-modules-java8/jackson-datatype-jsr310)
+        * Jackson Jakarta-RS: base (com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-base:2.21.9 - https://github.com/FasterXML/jackson-jakarta-rs-providers/jackson-jakarta-rs-base)
+        * Jackson Jakarta-RS: JSON (com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-json-provider:2.21.9 - https://github.com/FasterXML/jackson-jakarta-rs-providers/jackson-jakarta-rs-json-provider)
+        * Jackson module: Jakarta XML Bind Annotations (jakarta.xml.bind) (com.fasterxml.jackson.module:jackson-module-jakarta-xmlbind-annotations:2.21.9 - https://github.com/FasterXML/jackson-modules-base)
         * Jackson-annotations (com.fasterxml.jackson.core:jackson-annotations:2.23 - https://github.com/FasterXML/jackson)
-        * Jackson-core (com.fasterxml.jackson.core:jackson-core:2.23.0 - https://github.com/FasterXML/jackson-core)
-        * jackson-databind (com.fasterxml.jackson.core:jackson-databind:2.23.0 - https://github.com/FasterXML/jackson)
+        * Jackson-core (com.fasterxml.jackson.core:jackson-core:2.23.1 - https://github.com/FasterXML/jackson-core)
+        * jackson-databind (com.fasterxml.jackson.core:jackson-databind:2.23.1 - https://github.com/FasterXML/jackson)
         * Jackson-dataformat-TOML (com.fasterxml.jackson.dataformat:jackson-dataformat-toml:2.15.2 - https://github.com/FasterXML/jackson-dataformats-text)
         * Jackson-dataformat-YAML (com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.23.0 - https://github.com/FasterXML/jackson-dataformats-text)
         * Jakarta Dependency Injection (jakarta.inject:jakarta.inject-api:2.0.1 - https://github.com/eclipse-ee4j/injection-api)
