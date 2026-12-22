@@ -125,4 +125,48 @@ class ChatsMetricsTest {
     assertEquals(5.0, registry.get("carbonio.wsc.websocket.sessions").gauge().value());
     assertNotNull(registry.find("carbonio.wsc.websocket.users").gauge());
   }
+
+  @Test
+  void anUnexpectedExceptionIsCountedPerCallAndSimpleClassName() {
+    metrics.unexpectedException("POST /meetings/{meetingId}/join", new NullPointerException("x"));
+    metrics.unexpectedException("POST /meetings/{meetingId}/join", new NullPointerException("y"));
+    metrics.unexpectedException("UNKNOWN", new IllegalStateException());
+
+    assertEquals(
+        2.0,
+        registry
+            .get("carbonio.unexpected.exceptions")
+            .tags(
+                "api", "rest", "call", "POST /meetings/{meetingId}/join",
+                "exception", "NullPointerException")
+            .counter()
+            .count());
+    assertEquals(
+        1.0,
+        registry
+            .get("carbonio.unexpected.exceptions")
+            .tags("api", "rest", "call", "UNKNOWN", "exception", "IllegalStateException")
+            .counter()
+            .count());
+  }
+
+  @Test
+  void anAnonymousExceptionIsCountedWithItsQualifiedName() {
+    Exception anonymous = new Exception() {};
+
+    metrics.unexpectedException("GET /rooms", anonymous);
+
+    assertEquals(
+        1.0,
+        registry
+            .get("carbonio.unexpected.exceptions")
+            .tag("exception", anonymous.getClass().getName())
+            .counter()
+            .count());
+  }
+
+  @Test
+  void noUnexpectedExceptionSeriesExistsBeforeTheFirstOccurrence() {
+    assertEquals(0, registry.find("carbonio.unexpected.exceptions").counters().size());
+  }
 }

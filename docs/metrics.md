@@ -11,7 +11,7 @@ Package: `com.zextras.carbonio.chats.core.metrics`.
 | Class | Role |
 |---|---|
 | `MetricsModule` | Installed by `CoreModule`. Binds the child-registry set, the composite `MeterRegistry` and `ChatsMetrics`. |
-| `ChatsMetrics` | Counters (called from the services) and the in-process WebSocket gauges. Every label combination is registered at 0 at startup. |
+| `ChatsMetrics` | Counters (called from the services and from the generic exception mapper) and the in-process WebSocket gauges. The counters with a fixed set of labels are registered at 0 at startup; the unexpected exceptions counter appears at its first occurrence. |
 
 ## How to read the meters
 
@@ -37,6 +37,23 @@ rejections, repeated requests that change nothing and rolled-back operations are
 | `carbonio.wsc.attachments.downloaded` | none | Attachment downloads whose content was completely written to the client. An aborted or failed transfer is not counted; room pictures are not attachments. |
 | `carbonio.wsc.meetings.started` | `type`: `permanent`, `scheduled` | Meetings activated. A start is counted only when its update changed the meeting from inactive to active, so a start that lost a race with a concurrent start of the same meeting is not counted. |
 | `carbonio.wsc.meetings.participants.joined` | `user_type`: `internal`, `guest` | Participants added to a meeting. A participant who joins again from another device is not counted. |
+
+### Unexpected exceptions
+
+| Meter | Labels | Counts |
+|---|---|---|
+| `carbonio.unexpected.exceptions` | `api`: always `rest`; `call`: the HTTP method and the route template; `exception`: the exception class | Exceptions that reached `DefaultExceptionHandler`, the mapper that turns any exception nobody handled into a `500`. One count per failed request, recorded where the 500 is produced. |
+
+- `call` is the bounded method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`, anything else `UNKNOWN`), a
+  space and the JAX-RS path template, the same template as the `uri` label of `http.server.requests`, for example
+  `POST /meetings/{meetingId}/join`. When no resource method was matched the value is `UNKNOWN`.
+- `exception` is the simple class name, or the fully qualified name when the class has no simple name (anonymous). The
+  message and the stack trace are never exported; the stack trace is in the service log.
+- Expected failures never reach this mapper and are not counted: `ChatsHttpException` (not found, forbidden, conflict,
+  bad request and the other mapped statuses, including `InternalErrorException`), bean validation errors, JSON parsing
+  errors and client errors raised by the framework (404 for an unknown path, 405, 415).
+- The series for a `call` and `exception` is created at the first occurrence, so there is nothing to alert on before
+  it. It is the only counter that is not registered at 0.
 
 Not provided: a counter of audio, video or screen streams started. The initial audio and video flags sent when joining are
 forwarded to the video server and never persisted, so the participant flags in the database can differ from the real

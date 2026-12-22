@@ -32,7 +32,9 @@ public class ChatsMetrics {
   private static final String PARTICIPANTS_JOINED = "carbonio.wsc.meetings.participants.joined";
   private static final String WEBSOCKET_SESSIONS = "carbonio.wsc.websocket.sessions";
   private static final String WEBSOCKET_USERS = "carbonio.wsc.websocket.users";
+  private static final String UNEXPECTED_EXCEPTIONS = "carbonio.unexpected.exceptions";
 
+  private final MeterRegistry registry;
   private final Map<RoomType, Counter> roomsCreated;
   private final Map<MessageKind, Counter> messagesSent;
   private final Map<MessageOperation, Counter> messagesModified;
@@ -45,6 +47,7 @@ public class ChatsMetrics {
 
   @Inject
   public ChatsMetrics(MeterRegistry registry, EventWebSocketSessions webSocketSessions) {
+    this.registry = registry;
     roomsCreated =
         counters(registry, RoomType.class, ROOMS_CREATED, "type", "Rooms created through the API");
     messagesSent =
@@ -140,6 +143,19 @@ public class ChatsMetrics {
   public void participantJoined(UserType userType) {
     participantsJoined
         .get(UserType.GUEST.equals(userType) ? UserType.GUEST : UserType.INTERNAL)
+        .increment();
+  }
+
+  public void unexpectedException(String call, Throwable exception) {
+    String name = exception.getClass().getSimpleName();
+    Counter.builder(UNEXPECTED_EXCEPTIONS)
+        .description(
+            "Exceptions nobody handled, counted where the service turns them into a server error,"
+                + " by the call that caused them")
+        .tag("api", "rest")
+        .tag("call", call)
+        .tag("exception", name.isEmpty() ? exception.getClass().getName() : name)
+        .register(registry)
         .increment();
   }
 
