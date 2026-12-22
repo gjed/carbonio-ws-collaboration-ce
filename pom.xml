@@ -80,7 +80,7 @@ SPDX-License-Identifier: AGPL-3.0-only
         <resteasy.guice>1.0.0.Beta1</resteasy.guice>
         <jakarta.ws.rs.version>4.0.0</jakarta.ws.rs.version>
         <!-- Ebean -->
-        <io.ebean.version>15.11.0</io.ebean.version>
+        <io.ebean.version>19.6.0</io.ebean.version>
         <!-- Database -->
         <org.flywaydb.version>10.22.0</org.flywaydb.version>
         <com.zaxxer.HikariCP.version>6.3.3</com.zaxxer.HikariCP.version>
@@ -129,7 +129,7 @@ SPDX-License-Identifier: AGPL-3.0-only
         <maven-surefire-plugin.version>3.6.1</maven-surefire-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <maven-failsafe-plugin.version>3.6.1</maven-failsafe-plugin.version>
-        <ebean-maven-plugin.version>15.12.0</ebean-maven-plugin.version>
+        <ebean-maven-plugin.version>19.8.0</ebean-maven-plugin.version>
         <versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
         <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
     </properties>
