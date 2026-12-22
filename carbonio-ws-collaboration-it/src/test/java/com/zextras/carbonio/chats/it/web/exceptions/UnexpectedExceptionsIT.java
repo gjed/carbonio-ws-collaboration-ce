@@ -58,10 +58,7 @@ class UnexpectedExceptionsIT {
 
   private double count(String call, String exception) {
     Counter counter =
-        child
-            .find(METER)
-            .tags("api", "rest", "call", call, "exception", exception)
-            .counter();
+        child.find(METER).tags("api", "rest", "call", call, "exception", exception).counter();
     return counter == null ? 0.0 : counter.count();
   }
 

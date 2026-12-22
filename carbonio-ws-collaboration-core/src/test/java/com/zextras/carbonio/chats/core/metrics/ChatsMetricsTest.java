@@ -137,8 +137,12 @@ class ChatsMetricsTest {
         registry
             .get("carbonio.unexpected.exceptions")
             .tags(
-                "api", "rest", "call", "POST /meetings/{meetingId}/join",
-                "exception", "NullPointerException")
+                "api",
+                "rest",
+                "call",
+                "POST /meetings/{meetingId}/join",
+                "exception",
+                "NullPointerException")
             .counter()
             .count());
     assertEquals(
