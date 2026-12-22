@@ -125,6 +125,7 @@ List of third-party dependencies grouped by their license type.
 
     BSD-2-Clause:
 
+        * HdrHistogram (org.hdrhistogram:HdrHistogram:2.2.2 - http://hdrhistogram.github.io/HdrHistogram/)
         * PostgreSQL JDBC Driver (org.postgresql:postgresql:42.7.11 - https://jdbc.postgresql.org)
 
     BSD-3-Clause:
@@ -286,6 +287,10 @@ List of third-party dependencies grouped by their license type.
 
         * AOP alliance (aopalliance:aopalliance:1.0 - http://aopalliance.sourceforge.net)
 
+    Public Domain, per Creative Commons CC0:
+
+        * HdrHistogram (org.hdrhistogram:HdrHistogram:2.2.2 - http://hdrhistogram.github.io/HdrHistogram/)
+
     The Apache License, Version 2.0:
 
         * JSpecify annotations (org.jspecify:jspecify:1.0.0 - http://jspecify.org/)
@@ -338,6 +343,9 @@ List of third-party dependencies grouped by their license type.
         * Jakarta Dependency Injection (jakarta.inject:jakarta.inject-api:2.0.1 - https://github.com/eclipse-ee4j/injection-api)
         * jakarta-persistence-api (io.ebean:jakarta-persistence-api:3.0 - https://avaje.io/jakarta-persistence-api)
         * JetBrains Java Annotations (org.jetbrains:annotations:17.0.0 - https://github.com/JetBrains/java-annotations)
+        * micrometer-commons (io.micrometer:micrometer-commons:1.18.1 - https://github.com/micrometer-metrics/micrometer)
+        * micrometer-core (io.micrometer:micrometer-core:1.18.1 - https://github.com/micrometer-metrics/micrometer)
+        * micrometer-observation (io.micrometer:micrometer-observation:1.18.1 - https://github.com/micrometer-metrics/micrometer)
         * okhttp (com.squareup.okhttp3:okhttp:4.9.0 - https://square.github.io/okhttp/)
         * Okio (com.squareup.okio:okio:2.8.0 - https://github.com/square/okio/)
         * Reflections (org.reflections:reflections:0.10.2 - http://github.com/ronmamo/reflections)

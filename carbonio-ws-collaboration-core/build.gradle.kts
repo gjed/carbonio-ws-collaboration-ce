@@ -38,6 +38,7 @@ dependencies {
 
     api(libs.ebean.postgres)
     api(libs.hikari)
+    api(libs.micrometer.core)
     api(libs.systemdNotify)
     api(libs.postgresql)
     api(libs.flyway.postgres)
