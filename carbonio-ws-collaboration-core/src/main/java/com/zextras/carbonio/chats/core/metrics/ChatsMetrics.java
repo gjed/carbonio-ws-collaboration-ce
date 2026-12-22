@@ -138,7 +138,9 @@ public class ChatsMetrics {
   }
 
   public void participantJoined(UserType userType) {
-    participantsJoined.get(userType).increment();
+    participantsJoined
+        .get(UserType.GUEST.equals(userType) ? UserType.GUEST : UserType.INTERNAL)
+        .increment();
   }
 
   public static String label(Enum<?> value) {

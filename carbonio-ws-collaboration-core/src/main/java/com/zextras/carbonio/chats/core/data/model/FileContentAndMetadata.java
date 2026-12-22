@@ -18,10 +18,17 @@ public class FileContentAndMetadata implements StreamingOutput {
 
   private final InputStream fileStream;
   private final FileMetadata metadata;
+  private final Runnable onStreamed;
 
   public FileContentAndMetadata(InputStream fileStream, FileMetadata metadata) {
+    this(fileStream, metadata, () -> {});
+  }
+
+  public FileContentAndMetadata(
+      InputStream fileStream, FileMetadata metadata, Runnable onStreamed) {
     this.fileStream = fileStream;
     this.metadata = metadata;
+    this.onStreamed = onStreamed;
   }
 
   public InputStream getFileStream() {
@@ -42,5 +49,6 @@ public class FileContentAndMetadata implements StreamingOutput {
       ChatsLogger.warn("Error occurred on the file stream " + metadata.getId(), e);
       throw new WebApplicationException("File streaming failed for " + metadata.getId(), e);
     }
+    onStreamed.run();
   }
 }

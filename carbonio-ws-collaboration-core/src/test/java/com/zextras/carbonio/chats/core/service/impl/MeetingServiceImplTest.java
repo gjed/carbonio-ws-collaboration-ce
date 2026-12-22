@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
@@ -36,6 +37,8 @@ import com.zextras.carbonio.chats.core.exception.ForbiddenException;
 import com.zextras.carbonio.chats.core.exception.NotFoundException;
 import com.zextras.carbonio.chats.core.infrastructure.event.EventDispatcher;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerService;
+import com.zextras.carbonio.chats.core.infrastructure.websocket.EventWebSocketSessions;
+import com.zextras.carbonio.chats.core.metrics.ChatsMetrics;
 import com.zextras.carbonio.chats.core.repository.MeetingRepository;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import com.zextras.carbonio.chats.core.repository.RoomRepository;
@@ -45,6 +48,8 @@ import com.zextras.carbonio.chats.core.service.MembersService;
 import com.zextras.carbonio.chats.core.service.RoomAccess;
 import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
 import com.zextras.carbonio.chats.model.MeetingTypeDto;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.ws.rs.core.Response.Status;
 import java.time.Clock;
 import java.time.Instant;
@@ -60,6 +65,9 @@ import org.junit.jupiter.api.*;
 class MeetingServiceImplTest {
 
   private final MeetingService meetingService;
+  private final MeterRegistry meterRegistry = new SimpleMeterRegistry();
+  private final ChatsMetrics chatsMetrics =
+      new ChatsMetrics(meterRegistry, mock(EventWebSocketSessions.class));
   private final MeetingRepository meetingRepository;
   private final RoomAccess roomAccess;
   private final RoomRepository roomRepository;
@@ -92,7 +100,8 @@ class MeetingServiceImplTest {
             eventDispatcher,
             chatMessageService,
             objectMapper,
-            clock);
+            clock,
+            chatsMetrics);
   }
 
   private UUID user1Id;

@@ -32,6 +32,7 @@ import com.zextras.carbonio.chats.core.exception.NotFoundException;
 import com.zextras.carbonio.chats.core.infrastructure.event.EventDispatcher;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerService;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
+import com.zextras.carbonio.chats.core.metrics.ChatsMetrics;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import com.zextras.carbonio.chats.core.repository.RoomRepository;
 import com.zextras.carbonio.chats.core.service.*;
@@ -60,6 +61,7 @@ public class ParticipantServiceImpl implements ParticipantService {
   private final ParticipantRepository participantRepository;
   private final VideoServerService videoServerService;
   protected final EventDispatcher eventDispatcher;
+  private final ChatsMetrics chatsMetrics;
 
   @Inject
   public ParticipantServiceImpl(
@@ -69,7 +71,8 @@ public class ParticipantServiceImpl implements ParticipantService {
       MembersService membersService,
       ParticipantRepository participantRepository,
       VideoServerService videoServerService,
-      EventDispatcher eventDispatcher) {
+      EventDispatcher eventDispatcher,
+      ChatsMetrics chatsMetrics) {
     this.meetingService = meetingService;
     this.roomAccess = roomAccess;
     this.roomRepository = roomRepository;
@@ -77,6 +80,7 @@ public class ParticipantServiceImpl implements ParticipantService {
     this.participantRepository = participantRepository;
     this.videoServerService = videoServerService;
     this.eventDispatcher = eventDispatcher;
+    this.chatsMetrics = chatsMetrics;
   }
 
   @Override
@@ -169,6 +173,7 @@ public class ParticipantServiceImpl implements ParticipantService {
           participantRepository.insert(
               Participant.create(meeting, currentUser.getId())
                   .queueId(currentUser.getQueueId().toString()));
+      chatsMetrics.participantJoined(currentUser.getUserType());
       notifyParticipantJoined(meeting, currentUser, room, participant.getCreatedAt());
     }
     return JoinStatus.ACCEPTED;

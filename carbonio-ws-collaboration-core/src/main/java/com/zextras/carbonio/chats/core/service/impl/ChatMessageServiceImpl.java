@@ -44,6 +44,10 @@ import com.zextras.carbonio.chats.core.infrastructure.event.mapper.TimelineItemM
 import com.zextras.carbonio.chats.core.infrastructure.messaging.MessageReceivedBroadcaster;
 import com.zextras.carbonio.chats.core.infrastructure.storage.StoragesService;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
+import com.zextras.carbonio.chats.core.metrics.ChatsMetrics;
+import com.zextras.carbonio.chats.core.metrics.MessageKind;
+import com.zextras.carbonio.chats.core.metrics.MessageOperation;
+import com.zextras.carbonio.chats.core.metrics.ReactionOperation;
 import com.zextras.carbonio.chats.core.repository.FileMetadataRepository;
 import com.zextras.carbonio.chats.core.repository.MessagePinRepository;
 import com.zextras.carbonio.chats.core.repository.MessageReactionRepository;
@@ -108,6 +112,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
   private final TimelineItemMapper timelineItemMapper;
   private final ObjectMapper objectMapper;
   private final Set<MessageSentListener> messageSentListeners;
+  private final ChatsMetrics chatsMetrics;
 
   @Inject
   public ChatMessageServiceImpl(
@@ -128,7 +133,8 @@ public class ChatMessageServiceImpl implements ChatMessageService {
       MessageReceivedBroadcaster messageReceivedBroadcaster,
       TimelineItemMapper timelineItemMapper,
       ObjectMapper objectMapper,
-      Set<MessageSentListener> messageSentListeners) {
+      Set<MessageSentListener> messageSentListeners,
+      ChatsMetrics chatsMetrics) {
     this.messageRepository = messageRepository;
     this.messageWriteRepository = messageWriteRepository;
     this.reactionRepository = reactionRepository;
@@ -147,6 +153,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
     this.timelineItemMapper = timelineItemMapper;
     this.objectMapper = objectMapper;
     this.messageSentListeners = messageSentListeners;
+    this.chatsMetrics = chatsMetrics;
   }
 
   // ==================== MESSAGE OPERATIONS ====================
@@ -241,6 +248,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
               MessageWriteRepository.SendStatus.SENT, once.messageId(), once.createdAt());
     }
 
+    chatsMetrics.messageSent(replyToId != null ? MessageKind.REPLY : MessageKind.TEXT);
     Message sentMessage =
         Message.create()
             .id(sent.messageId())
@@ -307,6 +315,8 @@ public class ChatMessageServiceImpl implements ChatMessageService {
         releaseSendClaim(roomId, sender.getId(), dedupTempId, messageId);
       }
     }
+    chatsMetrics.messageSent(MessageKind.ATTACHMENT);
+    chatsMetrics.attachmentUploaded(contentLength);
     notifyMessageSent(sender, roomId, created.getId(), created.getText(), created.getCreatedAt());
     return created;
   }
@@ -334,6 +344,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
               String.format("The time limit to edit message '%s' has expired", messageId));
       case EDITED -> {}
     }
+    chatsMetrics.messageModified(MessageOperation.EDIT);
     try {
       WsEvent event =
           MessageEdited.create()
@@ -385,6 +396,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
               String.format("The time limit to delete message '%s' has expired", messageId));
       case DELETED -> {}
     }
+    chatsMetrics.messageModified(MessageOperation.DELETE);
     try {
       WsEvent event =
           MessageDeleted.create()
@@ -469,6 +481,7 @@ public class ChatMessageServiceImpl implements ChatMessageService {
     if (sourceMeta != null) {
       attachmentService.copyVideoPreview(sourceMeta, newAttachmentId, user.getId());
     }
+    chatsMetrics.messageSent(MessageKind.FORWARDED);
 
     Message forwardedMessage =
         Message.create()
@@ -828,6 +841,10 @@ public class ChatMessageServiceImpl implements ChatMessageService {
         reactionRepository
             .set(messageId, userId, reaction)
             .withMessageCreatedAt(target.getCreatedAt());
+    if (result.kind() != SetKind.UNCHANGED) {
+      chatsMetrics.reactionChanged(
+          result.kind() == SetKind.ADDED ? ReactionOperation.ADD : ReactionOperation.CHANGE);
+    }
     try {
       if (result.kind() != SetKind.UNCHANGED) {
         ReactionChanged event =
@@ -859,6 +876,9 @@ public class ChatMessageServiceImpl implements ChatMessageService {
         reactionRepository
             .remove(messageId, userId)
             .map(r -> r.withMessageCreatedAt(target.getCreatedAt()));
+    if (removed.isPresent()) {
+      chatsMetrics.reactionChanged(ReactionOperation.REMOVE);
+    }
     try {
       if (removed.isPresent()) {
         ReactionChanged event =

@@ -10,11 +10,9 @@ import com.zextras.carbonio.chats.core.logging.ChatsLogger;
 import io.micrometer.core.instrument.FunctionCounter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.MultiGauge;
 import io.micrometer.core.instrument.Tags;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -420,10 +418,11 @@ public class UsageGaugeRefresher implements UsageGauges {
 
   private final class RowsGauge extends Definition {
     private final Set<String> tagKeys;
+    private final String description;
+    private final String baseUnit;
     private final Supplier<? extends Map<Tags, ? extends Number>> supplier;
-    private final MultiGauge multiGauge;
-    private Map<Tags, ValueCell> cells = new LinkedHashMap<>();
-    private boolean registeredOnce;
+    private final Map<Tags, ValueCell> cells = new LinkedHashMap<>();
+    private final Map<Tags, Gauge> gauges = new LinkedHashMap<>();
 
     RowsGauge(
         String name,
@@ -432,10 +431,10 @@ public class UsageGaugeRefresher implements UsageGauges {
         Set<String> tagKeys,
         Supplier<? extends Map<Tags, ? extends Number>> supplier) {
       super(name);
+      this.description = description;
+      this.baseUnit = baseUnit;
       this.tagKeys = tagKeys;
       this.supplier = supplier;
-      this.multiGauge =
-          MultiGauge.builder(name).description(description).baseUnit(baseUnit).register(registry);
     }
 
     @Override
@@ -449,21 +448,32 @@ public class UsageGaugeRefresher implements UsageGauges {
         checkTags(entry.getKey());
         checked.put(entry.getKey(), finite(entry.getValue()));
       }
-      Map<Tags, ValueCell> next = new LinkedHashMap<>();
       checked.forEach(
           (tags, value) -> {
-            ValueCell cell = cells.getOrDefault(tags, new ValueCell());
+            ValueCell cell = cells.computeIfAbsent(tags, key -> new ValueCell());
             cell.value = value;
-            next.put(tags, cell);
+            gauges.computeIfAbsent(tags, key -> register(key, cell));
           });
-      boolean changed = !next.keySet().equals(cells.keySet());
-      if (changed || !registeredOnce) {
-        List<MultiGauge.Row<?>> rows = new ArrayList<>(next.size());
-        next.forEach((tags, cell) -> rows.add(MultiGauge.Row.of(tags, cell, c -> c.value)));
-        multiGauge.register(rows, false);
-        registeredOnce = true;
-      }
-      cells = next;
+      cells.keySet().removeIf(tags -> !checked.containsKey(tags));
+      gauges
+          .entrySet()
+          .removeIf(
+              entry -> {
+                if (checked.containsKey(entry.getKey())) {
+                  return false;
+                }
+                registry.remove(entry.getValue());
+                return true;
+              });
+    }
+
+    private Gauge register(Tags tags, ValueCell cell) {
+      return Gauge.builder(name, cell, c -> c.value)
+          .description(description)
+          .baseUnit(baseUnit)
+          .tags(tags)
+          .strongReference(true)
+          .register(registry);
     }
 
     private void checkTags(Tags tags) {

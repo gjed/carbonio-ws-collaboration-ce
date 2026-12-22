@@ -27,6 +27,7 @@ import com.zextras.carbonio.chats.core.infrastructure.event.mapper.TimelineItemM
 import com.zextras.carbonio.chats.core.infrastructure.messaging.MessageReceivedBroadcaster;
 import com.zextras.carbonio.chats.core.infrastructure.storage.StoragesService;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
+import com.zextras.carbonio.chats.core.metrics.ChatsMetrics;
 import com.zextras.carbonio.chats.core.repository.FileMetadataRepository;
 import com.zextras.carbonio.chats.core.repository.MessageRepository;
 import com.zextras.carbonio.chats.core.repository.MessageWriteRepository;
@@ -64,6 +65,7 @@ public class AttachmentServiceImpl implements AttachmentService {
   private final TimelineItemMapper timelineItemMapper;
   private final ObjectMapper objectMapper;
   private final PreviewClient previewClient;
+  private final ChatsMetrics chatsMetrics;
 
   @Inject
   public AttachmentServiceImpl(
@@ -76,7 +78,8 @@ public class AttachmentServiceImpl implements AttachmentService {
       TimelineItemMapper timelineItemMapper,
       ObjectMapper objectMapper,
       PreviewClient previewClient,
-      AttachmentAccessValidator attachmentAccessValidator) {
+      AttachmentAccessValidator attachmentAccessValidator,
+      ChatsMetrics chatsMetrics) {
     this.fileMetadataRepository = fileMetadataRepository;
     this.storagesService = storagesService;
     this.roomAccess = roomAccess;
@@ -87,6 +90,7 @@ public class AttachmentServiceImpl implements AttachmentService {
     this.objectMapper = objectMapper;
     this.previewClient = previewClient;
     this.attachmentAccessValidator = attachmentAccessValidator;
+    this.chatsMetrics = chatsMetrics;
   }
 
   @Override
@@ -97,8 +101,15 @@ public class AttachmentServiceImpl implements AttachmentService {
             .orElseThrow(
                 () -> new NotFoundException(String.format("Attachment '%s' not found", fileId)));
     attachmentAccessValidator.validate(metadata, currentUser);
+    boolean isAttachment = FileMetadataType.ATTACHMENT.equals(metadata.getType());
     return new FileContentAndMetadata(
-        storagesService.getFileStreamById(metadata.getId(), metadata.getUserId()), metadata);
+        storagesService.getFileStreamById(metadata.getId(), metadata.getUserId()),
+        metadata,
+        () -> {
+          if (isAttachment) {
+            chatsMetrics.attachmentDownloaded();
+          }
+        });
   }
 
   @Override

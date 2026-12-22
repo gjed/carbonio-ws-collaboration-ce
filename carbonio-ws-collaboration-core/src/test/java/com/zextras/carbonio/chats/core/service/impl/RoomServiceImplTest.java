@@ -52,6 +52,8 @@ import com.zextras.carbonio.chats.core.exception.NotFoundException;
 import com.zextras.carbonio.chats.core.exception.StorageException;
 import com.zextras.carbonio.chats.core.infrastructure.event.EventDispatcher;
 import com.zextras.carbonio.chats.core.infrastructure.storage.StoragesService;
+import com.zextras.carbonio.chats.core.infrastructure.websocket.EventWebSocketSessions;
+import com.zextras.carbonio.chats.core.metrics.ChatsMetrics;
 import com.zextras.carbonio.chats.core.repository.FileMetadataRepository;
 import com.zextras.carbonio.chats.core.repository.MessageRepository;
 import com.zextras.carbonio.chats.core.repository.RoomRepository;
@@ -70,6 +72,8 @@ import com.zextras.carbonio.chats.model.RoomCreationFieldsDto;
 import com.zextras.carbonio.chats.model.RoomEditableFieldsDto;
 import com.zextras.carbonio.chats.model.RoomExtraFieldDto;
 import com.zextras.carbonio.chats.model.RoomTypeDto;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.ws.rs.core.Response.Status;
 import java.io.InputStream;
 import java.time.Clock;
@@ -97,6 +101,9 @@ import org.mockito.Mockito;
 class RoomServiceImplTest {
 
   private final RoomService roomService;
+  private final MeterRegistry meterRegistry = new SimpleMeterRegistry();
+  private final ChatsMetrics chatsMetrics =
+      new ChatsMetrics(meterRegistry, mock(EventWebSocketSessions.class));
   private final AttachmentService attachmentService;
   private final RoomRepository roomRepository;
   private final SubscriptionRepository subscriptionRepository;
@@ -143,7 +150,8 @@ class RoomServiceImplTest {
             this.eventDispatcher,
             this.chatMessageService,
             new ObjectMapper(),
-            new SystemEventContentFactory(new ObjectMapper()));
+            new SystemEventContentFactory(new ObjectMapper()),
+            chatsMetrics);
   }
 
   private void insertIncreasesCreatedAt() {

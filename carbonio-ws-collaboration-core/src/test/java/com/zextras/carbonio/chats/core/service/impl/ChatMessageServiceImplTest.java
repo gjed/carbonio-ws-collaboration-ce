@@ -65,6 +65,8 @@ import com.zextras.carbonio.chats.core.infrastructure.event.EventDispatcher;
 import com.zextras.carbonio.chats.core.infrastructure.event.mapper.TimelineItemMapper;
 import com.zextras.carbonio.chats.core.infrastructure.messaging.MessageReceivedBroadcaster;
 import com.zextras.carbonio.chats.core.infrastructure.storage.StoragesService;
+import com.zextras.carbonio.chats.core.infrastructure.websocket.EventWebSocketSessions;
+import com.zextras.carbonio.chats.core.metrics.ChatsMetrics;
 import com.zextras.carbonio.chats.core.repository.FileMetadataRepository;
 import com.zextras.carbonio.chats.core.repository.MessagePinRepository;
 import com.zextras.carbonio.chats.core.repository.MessageReactionRepository;
@@ -97,6 +99,8 @@ import com.zextras.carbonio.chats.core.spi.MessageSentListener;
 import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
 import com.zextras.carbonio.chats.model.ChatMessageTimelineItemDto;
 import com.zextras.carbonio.chats.model.TimelineMessageDto;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.InputStream;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -121,6 +125,9 @@ import org.mockito.stubbing.OngoingStubbing;
 class ChatMessageServiceImplTest {
 
   private final ChatMessageService chatMessageService;
+  private final MeterRegistry meterRegistry = new SimpleMeterRegistry();
+  private final ChatsMetrics chatsMetrics =
+      new ChatsMetrics(meterRegistry, mock(EventWebSocketSessions.class));
   private final MessageRepository messageRepository;
   private final MessageReactionRepository reactionRepository;
   private final MessagePinRepository pinRepository;
@@ -198,7 +205,8 @@ class ChatMessageServiceImplTest {
             messageReceivedBroadcaster,
             timelineItemMapper,
             objectMapper,
-            Set.of(messageSentListener));
+            Set.of(messageSentListener),
+            chatsMetrics);
   }
 
   @AfterEach

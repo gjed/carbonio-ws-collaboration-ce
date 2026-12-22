@@ -23,6 +23,7 @@ import com.zextras.carbonio.chats.core.exception.NotFoundException;
 import com.zextras.carbonio.chats.core.infrastructure.event.EventDispatcher;
 import com.zextras.carbonio.chats.core.infrastructure.storage.StoragesService;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
+import com.zextras.carbonio.chats.core.metrics.ChatsMetrics;
 import com.zextras.carbonio.chats.core.repository.FileMetadataRepository;
 import com.zextras.carbonio.chats.core.repository.MessageRepository;
 import com.zextras.carbonio.chats.core.repository.RoomRepository;
@@ -73,6 +74,7 @@ public class RoomServiceImpl implements RoomService {
   private final ChatMessageService chatMessageService;
   private final ObjectMapper objectMapper;
   private final SystemEventContentFactory systemEventContentFactory;
+  private final ChatsMetrics chatsMetrics;
 
   @Inject
   public RoomServiceImpl(
@@ -90,7 +92,8 @@ public class RoomServiceImpl implements RoomService {
       EventDispatcher eventDispatcher,
       ChatMessageService chatMessageService,
       ObjectMapper objectMapper,
-      SystemEventContentFactory systemEventContentFactory) {
+      SystemEventContentFactory systemEventContentFactory,
+      ChatsMetrics chatsMetrics) {
     this.roomRepository = roomRepository;
     this.roomUserSettingsRepository = roomUserSettingsRepository;
     this.fileMetadataRepository = fileMetadataRepository;
@@ -106,6 +109,7 @@ public class RoomServiceImpl implements RoomService {
     this.chatMessageService = chatMessageService;
     this.objectMapper = objectMapper;
     this.systemEventContentFactory = systemEventContentFactory;
+    this.chatsMetrics = chatsMetrics;
   }
 
   @Override
@@ -133,6 +137,7 @@ public class RoomServiceImpl implements RoomService {
     Room room = initializeRoom(roomCreationFields);
 
     room = persistCreatedRoom(room, currentUser, members);
+    chatsMetrics.roomCreated(room.getType());
 
     eventDispatcher.sendToUserExchange(
         room.getSubscriptions().stream().map(Subscription::getUserId).toList(),

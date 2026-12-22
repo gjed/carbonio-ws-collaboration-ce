@@ -46,6 +46,8 @@ import com.zextras.carbonio.chats.core.exception.NotFoundException;
 import com.zextras.carbonio.chats.core.exception.VideoServerException;
 import com.zextras.carbonio.chats.core.infrastructure.event.EventDispatcher;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerService;
+import com.zextras.carbonio.chats.core.infrastructure.websocket.EventWebSocketSessions;
+import com.zextras.carbonio.chats.core.metrics.ChatsMetrics;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import com.zextras.carbonio.chats.core.repository.RoomRepository;
 import com.zextras.carbonio.chats.core.service.*;
@@ -56,6 +58,8 @@ import com.zextras.carbonio.chats.model.JoinSettingsDto;
 import com.zextras.carbonio.chats.model.MediaQualityRequestDto;
 import com.zextras.carbonio.chats.model.MediaStreamSettingsDto;
 import com.zextras.carbonio.chats.model.MediaStreamSettingsDto.TypeEnum;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.ws.rs.core.Response.Status;
 import java.time.Clock;
 import java.time.Duration;
@@ -87,6 +91,9 @@ class ParticipantServiceImplTest {
   private final VideoServerService videoServerService;
   private final EventDispatcher eventDispatcher;
   private final Clock clock;
+  private final MeterRegistry meterRegistry = new SimpleMeterRegistry();
+  private final ChatsMetrics chatsMetrics =
+      new ChatsMetrics(meterRegistry, mock(EventWebSocketSessions.class));
 
   public ParticipantServiceImplTest() {
     this.meetingService = mock(MeetingService.class);
@@ -105,7 +112,8 @@ class ParticipantServiceImplTest {
             membersService,
             participantRepository,
             videoServerService,
-            eventDispatcher);
+            eventDispatcher,
+            chatsMetrics);
   }
 
   private UUID user1Id;

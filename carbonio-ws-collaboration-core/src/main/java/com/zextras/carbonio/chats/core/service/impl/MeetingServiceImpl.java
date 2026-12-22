@@ -26,6 +26,7 @@ import com.zextras.carbonio.chats.core.exception.NotFoundException;
 import com.zextras.carbonio.chats.core.infrastructure.event.EventDispatcher;
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerService;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
+import com.zextras.carbonio.chats.core.metrics.ChatsMetrics;
 import com.zextras.carbonio.chats.core.repository.MeetingRepository;
 import com.zextras.carbonio.chats.core.repository.ParticipantRepository;
 import com.zextras.carbonio.chats.core.repository.RoomRepository;
@@ -59,6 +60,7 @@ public class MeetingServiceImpl implements MeetingService {
   private final ChatMessageService chatMessageService;
   private final ObjectMapper objectMapper;
   protected final Clock clock;
+  private final ChatsMetrics chatsMetrics;
 
   @Inject
   public MeetingServiceImpl(
@@ -71,7 +73,8 @@ public class MeetingServiceImpl implements MeetingService {
       EventDispatcher eventDispatcher,
       ChatMessageService chatMessageService,
       ObjectMapper objectMapper,
-      Clock clock) {
+      Clock clock,
+      ChatsMetrics chatsMetrics) {
     this.meetingRepository = meetingRepository;
     this.roomAccess = roomAccess;
     this.roomRepository = roomRepository;
@@ -82,6 +85,7 @@ public class MeetingServiceImpl implements MeetingService {
     this.chatMessageService = chatMessageService;
     this.objectMapper = objectMapper;
     this.clock = clock;
+    this.chatsMetrics = chatsMetrics;
   }
 
   @Override
@@ -133,6 +137,7 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     Meeting updatedMeeting = activateMeeting(meeting);
+    chatsMetrics.meetingStarted(updatedMeeting.getMeetingType());
 
     notifyMeetingStarted(user, room, updatedMeeting);
 
