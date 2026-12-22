@@ -9,6 +9,7 @@ import com.google.inject.Provides;
 import com.google.inject.Singleton;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import com.zaxxer.hikari.metrics.micrometer.MicrometerMetricsTrackerFactory;
 import com.zextras.carbonio.chats.core.config.AppConfig;
 import com.zextras.carbonio.chats.core.config.ConfigName;
 import com.zextras.carbonio.chats.core.config.MessageDispatcherCredentialReader;
@@ -22,6 +23,7 @@ import com.zextras.carbonio.chats.core.migration.scripts.V1_4_2__backfill_attach
 import com.zextras.carbonio.chats.core.migration.scripts.V1_4_3__backfill_one_to_one_roster;
 import io.ebean.Database;
 import io.ebean.annotation.Platform;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -68,7 +70,7 @@ public class DatabaseModule extends AbstractModule {
 
   @Singleton
   @Provides
-  private HikariDataSource getHikariDataSource(AppConfig appConfig) {
+  private HikariDataSource getHikariDataSource(AppConfig appConfig, MeterRegistry meterRegistry) {
     HikariConfig config = new HikariConfig();
     config.setJdbcUrl(appConfig.get(String.class, ConfigName.DATABASE_JDBC_URL).orElseThrow());
     config.setPoolName("ws-collaboration-db-pool");
@@ -84,6 +86,7 @@ public class DatabaseModule extends AbstractModule {
     config.setMaxLifetime(
         appConfig.get(Integer.class, ConfigName.HIKARI_MAX_LIFETIME).orElse(600000));
     config.addDataSourceProperty("ApplicationName", "ws-collaboration");
+    config.setMetricsTrackerFactory(new MicrometerMetricsTrackerFactory(meterRegistry));
     return new HikariDataSource(config);
   }
 

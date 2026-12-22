@@ -102,6 +102,14 @@ public class EventWebSocketSessions {
         });
   }
 
+  public int sessionCount() {
+    return sessionInfoMap.size();
+  }
+
+  public int connectedUserCount() {
+    return sessionIdsByUser.size();
+  }
+
   public boolean isOpen(String sessionId) {
     SessionInfo info = sessionInfoMap.get(sessionId);
     return info != null && isOpen(info);

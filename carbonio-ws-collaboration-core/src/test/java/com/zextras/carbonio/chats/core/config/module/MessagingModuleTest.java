@@ -15,10 +15,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.rabbitmq.client.ConnectionFactory;
+import com.rabbitmq.client.impl.MicrometerMetricsCollector;
 import com.zextras.carbonio.chats.core.annotations.UnitTest;
 import com.zextras.carbonio.chats.core.config.AppConfig;
 import com.zextras.carbonio.chats.core.config.ConfigName;
 import com.zextras.carbonio.chats.core.exception.EventDispatcherException;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -66,9 +68,22 @@ class MessagingModuleTest {
     when(appConfig.get(eq(String.class), any(ConfigName.class))).thenReturn(Optional.of("value"));
     when(appConfig.get(eq(Integer.class), any(ConfigName.class))).thenReturn(Optional.of(1));
 
-    ConnectionFactory configured = module.getRabbitMqConnectionFactory(appConfig);
+    ConnectionFactory configured =
+        module.getRabbitMqConnectionFactory(appConfig, new SimpleMeterRegistry());
 
     assertTrue(configured.isAutomaticRecoveryEnabled());
     assertTrue(configured.isTopologyRecoveryEnabled());
+  }
+
+  @Test
+  void theConnectionFactoryReportsToTheMeterRegistry() {
+    AppConfig appConfig = mock(AppConfig.class);
+    when(appConfig.get(eq(String.class), any(ConfigName.class))).thenReturn(Optional.of("value"));
+    when(appConfig.get(eq(Integer.class), any(ConfigName.class))).thenReturn(Optional.of(1));
+
+    ConnectionFactory configured =
+        module.getRabbitMqConnectionFactory(appConfig, new SimpleMeterRegistry());
+
+    assertTrue(configured.getMetricsCollector() instanceof MicrometerMetricsCollector);
   }
 }

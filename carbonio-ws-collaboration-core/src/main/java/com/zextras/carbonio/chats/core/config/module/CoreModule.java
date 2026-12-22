@@ -5,6 +5,7 @@
 package com.zextras.carbonio.chats.core.config.module;
 
 import com.google.inject.AbstractModule;
+import com.zextras.carbonio.chats.core.metrics.MetricsModule;
 
 public class CoreModule extends AbstractModule {
 
@@ -13,6 +14,7 @@ public class CoreModule extends AbstractModule {
   @Override
   protected void configure() {
     install(new WebModule());
+    install(new MetricsModule());
     install(new MessagingModule());
     install(new UserModule());
     install(new RoomModule());

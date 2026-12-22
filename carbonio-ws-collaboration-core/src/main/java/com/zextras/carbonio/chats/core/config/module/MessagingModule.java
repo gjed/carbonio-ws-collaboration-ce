@@ -14,6 +14,7 @@ import com.rabbitmq.client.ConnectionFactory;
 import com.rabbitmq.client.ExceptionHandler;
 import com.rabbitmq.client.TopologyRecoveryException;
 import com.rabbitmq.client.impl.DefaultExceptionHandler;
+import com.rabbitmq.client.impl.MicrometerMetricsCollector;
 import com.zextras.carbonio.chats.core.config.AppConfig;
 import com.zextras.carbonio.chats.core.config.ConfigName;
 import com.zextras.carbonio.chats.core.exception.EventDispatcherException;
@@ -22,6 +23,7 @@ import com.zextras.carbonio.chats.core.infrastructure.event.impl.EventDispatcher
 import com.zextras.carbonio.chats.core.infrastructure.videoserver.VideoServerMonitor;
 import com.zextras.carbonio.chats.core.logging.ChatsLogger;
 import com.zextras.carbonio.chats.core.web.socket.EventListener;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -38,7 +40,7 @@ public class MessagingModule extends AbstractModule {
 
   @Singleton
   @Provides
-  ConnectionFactory getRabbitMqConnectionFactory(AppConfig appConfig) {
+  ConnectionFactory getRabbitMqConnectionFactory(AppConfig appConfig, MeterRegistry meterRegistry) {
     ConnectionFactory factory = new ConnectionFactory();
     factory.setHost(appConfig.get(String.class, ConfigName.EVENT_DISPATCHER_HOST).orElseThrow());
     factory.setPort(appConfig.get(Integer.class, ConfigName.EVENT_DISPATCHER_PORT).orElseThrow());
@@ -56,6 +58,7 @@ public class MessagingModule extends AbstractModule {
     factory.setAutomaticRecoveryEnabled(true);
     factory.setTopologyRecoveryEnabled(true);
     factory.setExceptionHandler(exitOnFailedTopologyRecovery());
+    factory.setMetricsCollector(new MicrometerMetricsCollector(meterRegistry));
     return factory;
   }
 
