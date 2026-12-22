@@ -154,6 +154,10 @@ class RoomServiceImplTest {
             chatsMetrics);
   }
 
+  private double roomsCreated(String type) {
+    return meterRegistry.get("carbonio.wsc.rooms.created").tag("type", type).counter().count();
+  }
+
   private void insertIncreasesCreatedAt() {
     AtomicInteger persistedLines = new AtomicInteger();
     when(chatMessageService.insertSystemEvent(any(SystemEvent.class)))
@@ -500,6 +504,9 @@ class RoomServiceImplTest {
             .sendToUserExchange(
                 List.of(user1Id.toString(), user2Id.toString(), user3Id.toString()),
                 RoomCreated.create().roomId(roomGroup1Id));
+        assertEquals(1.0, roomsCreated("group"));
+        assertEquals(0.0, roomsCreated("temporary"));
+        assertEquals(0.0, roomsCreated("one_to_one"));
         verifyNoMoreInteractions(eventDispatcher);
       }
 
@@ -617,6 +624,7 @@ class RoomServiceImplTest {
         assertEquals(Status.BAD_REQUEST.getReasonPhrase(), exception.getHttpStatusPhrase());
         assertEquals(
             "Bad Request - Requester can't be invited to the room", exception.getMessage());
+        assertEquals(0.0, roomsCreated("group"));
       }
 
       @Test
@@ -689,6 +697,8 @@ class RoomServiceImplTest {
         verify(eventDispatcher, times(1))
             .sendToUserExchange(
                 List.of(user1Id.toString()), RoomCreated.create().roomId(roomTemporary1Id));
+        assertEquals(1.0, roomsCreated("temporary"));
+        assertEquals(0.0, roomsCreated("group"));
         verifyNoMoreInteractions(eventDispatcher);
       }
 
@@ -821,6 +831,8 @@ class RoomServiceImplTest {
             .sendToUserExchange(
                 List.of(user1Id.toString(), user2Id.toString()),
                 RoomCreated.create().roomId(roomOneToOne1Id));
+        assertEquals(1.0, roomsCreated("one_to_one"));
+        assertEquals(0.0, roomsCreated("group"));
         verifyNoMoreInteractions(eventDispatcher);
       }
 
@@ -848,6 +860,7 @@ class RoomServiceImplTest {
         assertEquals(
             "Conflict - The one-to-one room already exists for these users",
             exception.getMessage());
+        assertEquals(0.0, roomsCreated("one_to_one"));
       }
     }
   }

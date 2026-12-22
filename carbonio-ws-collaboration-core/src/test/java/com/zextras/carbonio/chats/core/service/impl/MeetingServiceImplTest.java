@@ -104,6 +104,10 @@ class MeetingServiceImplTest {
             chatsMetrics);
   }
 
+  private double meetingsStarted(String type) {
+    return meterRegistry.get("carbonio.wsc.meetings.started").tag("type", type).counter().count();
+  }
+
   private UUID user1Id;
   private UUID session1User1Id;
   private UUID user2Id;
@@ -302,7 +306,43 @@ class MeetingServiceImplTest {
                   .meetingId(meetingId)
                   .starterUser(user1Id)
                   .startedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z")));
+      assertEquals(1.0, meetingsStarted("permanent"));
+      assertEquals(0.0, meetingsStarted("scheduled"));
       verifyNoMoreInteractions(videoServerService, meetingRepository);
+    }
+
+    @Test
+    @DisplayName("Starting a scheduled meeting is counted by type")
+    void startMeeting_countsScheduled() {
+      UserPrincipal currentUser = UserPrincipal.create(user1Id);
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting meeting =
+          Meeting.create()
+              .roomId(roomId.toString())
+              .name("test")
+              .meetingType(MeetingType.SCHEDULED)
+              .id(meetingId.toString())
+              .active(false);
+      when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
+      when(meetingRepository.markStarted(meeting))
+          .thenReturn(
+              Meeting.create()
+                  .roomId(roomId.toString())
+                  .name("test")
+                  .meetingType(MeetingType.SCHEDULED)
+                  .id(meetingId.toString())
+                  .startedAt(OffsetDateTime.parse("2022-01-01T13:00:00Z"))
+                  .active(true));
+      when(roomAccess.loadForMember(roomId, currentUser))
+          .thenReturn(
+              Room.create()
+                  .subscriptions(List.of(Subscription.create().userId(user1Id.toString()))));
+
+      meetingService.startMeeting(currentUser, meetingId);
+
+      assertEquals(1.0, meetingsStarted("scheduled"));
+      assertEquals(0.0, meetingsStarted("permanent"));
     }
 
     @Test
@@ -391,6 +431,7 @@ class MeetingServiceImplTest {
       assertEquals(startedAt, meetingDto.getStartedAt());
       verify(meetingRepository, times(1)).getById(meetingId.toString());
       verify(roomAccess, times(1)).loadForMember(roomId, currentUser);
+      assertEquals(0.0, meetingsStarted("permanent"));
       verifyNoMoreInteractions(meetingRepository, roomAccess, roomRepository);
       verifyNoInteractions(
           videoServerService, participantRepository, eventDispatcher, chatMessageService);

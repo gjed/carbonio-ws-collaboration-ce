@@ -791,6 +791,30 @@ class ChatMessageServiceImplTest {
     return UUID.randomUUID().toString();
   }
 
+  private double counted(String name, String tag, String value) {
+    return meterRegistry.get(name).tag(tag, value).counter().count();
+  }
+
+  private double messagesSent(String kind) {
+    return counted("carbonio.wsc.messages.sent", "kind", kind);
+  }
+
+  private double messagesModified(String operation) {
+    return counted("carbonio.wsc.messages.modified", "operation", operation);
+  }
+
+  private double reactions(String operation) {
+    return counted("carbonio.wsc.reactions", "operation", operation);
+  }
+
+  private double uploads() {
+    return meterRegistry.get("carbonio.wsc.attachments.uploaded").counter().count();
+  }
+
+  private double uploadedBytes() {
+    return meterRegistry.get("carbonio.wsc.attachments.uploaded.bytes").counter().count();
+  }
+
   @Nested
   @DisplayName("sendMessage")
   class SendMessageTests {
@@ -1053,6 +1077,63 @@ class ChatMessageServiceImplTest {
       assertEquals(messageId, sent.getId());
       verify(messageWriteRepository, never())
           .sendMessageOnce(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("A plain send counts one text message")
+    void plainSend_countsText() {
+      plainSendStores(newId());
+
+      chatMessageService.sendMessage(ROOM_ID, user, "hello", null, null);
+
+      assertEquals(1.0, messagesSent("text"));
+      assertEquals(0.0, messagesSent("reply"));
+      assertEquals(0.0, messagesSent("attachment"));
+      assertEquals(0.0, messagesSent("forwarded"));
+    }
+
+    @Test
+    @DisplayName("A send with a tempId counts one text message")
+    void firstSendWithTempId_countsText() {
+      sendOnceReturns(SendOnceStatus.SENT, newId(), sentAt);
+
+      chatMessageService.sendMessage(ROOM_ID, user, "hello", null, "t-1");
+
+      assertEquals(1.0, messagesSent("text"));
+    }
+
+    @Test
+    @DisplayName("A send replying to a message counts one reply")
+    void reply_countsReply() {
+      when(messageWriteRepository.sendMessage(
+              eq(ROOM_ID), eq(USER_ID), eq("hello"), anyString(), eq("reply-id"), isNull()))
+          .thenReturn(new SendResult(SendStatus.SENT, newId(), sentAt));
+
+      chatMessageService.sendMessage(ROOM_ID, user, "hello", "reply-id", null);
+
+      assertEquals(1.0, messagesSent("reply"));
+      assertEquals(0.0, messagesSent("text"));
+    }
+
+    @Test
+    @DisplayName("A duplicate tempId, a rejected send and a blank text count nothing")
+    void notCountedWhenNothingIsStored() {
+      String originalId = newId();
+      sendOnceReturns(SendOnceStatus.DUPLICATE, originalId, null);
+      when(messageRepository.getById(originalId))
+          .thenReturn(Optional.of(original(originalId, null)));
+      chatMessageService.sendMessage(ROOM_ID, user, "hello", null, "t-1");
+
+      plainSendRejected(SendStatus.NOT_MEMBER);
+      assertThrows(
+          ForbiddenException.class,
+          () -> chatMessageService.sendMessage(ROOM_ID, user, "hello", null, null));
+      assertThrows(
+          BadRequestException.class,
+          () -> chatMessageService.sendMessage(ROOM_ID, user, " ", null, null));
+
+      assertEquals(0.0, messagesSent("text"));
+      assertEquals(0.0, messagesSent("reply"));
     }
   }
 
@@ -1505,6 +1586,42 @@ class ChatMessageServiceImplTest {
 
       verifyNoInteractions(attachmentService, messageSentListener);
     }
+
+    @Test
+    @DisplayName("An upload counts one attachment message, one upload and its declared bytes")
+    void countsTheUpload() {
+      upload("test", null, null, null);
+
+      assertEquals(1.0, messagesSent("attachment"));
+      assertEquals(1.0, uploads());
+      assertEquals(1024.0, uploadedBytes());
+      assertEquals(0.0, messagesSent("text"));
+    }
+
+    @Test
+    @DisplayName("An upload replying to a message counts as an attachment, not as a reply")
+    void uploadWithReply_countsAttachment() {
+      when(messageRepository.getById("reply-id"))
+          .thenReturn(Optional.of(message("reply-id", attachmentCreatedAt.minusDays(1))));
+
+      upload("test", "reply-id", null, null);
+
+      assertEquals(1.0, messagesSent("attachment"));
+      assertEquals(0.0, messagesSent("reply"));
+    }
+
+    @Test
+    @DisplayName("A failed upload and a duplicate tempId count nothing")
+    void notCountedWhenNothingIsStored() {
+      when(attachmentService.addAttachment(
+              any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
+          .thenThrow(new ForbiddenException("not a member"));
+      assertThrows(ForbiddenException.class, () -> upload(null, null, null, null));
+
+      assertEquals(0.0, messagesSent("attachment"));
+      assertEquals(0.0, uploads());
+      assertEquals(0.0, uploadedBytes());
+    }
   }
 
   @Nested
@@ -1659,6 +1776,22 @@ class ChatMessageServiceImplTest {
       verify(messageWriteRepository)
           .editMessage(MESSAGE_ID, ROOM_ID, USER_ID, "new text", Duration.ofMinutes(10));
     }
+
+    @Test
+    @DisplayName("An edit counts one edited message; a rejected edit counts nothing")
+    void countsOnlyStoredEdits() {
+      editRejected(EditStatus.EXPIRED);
+      assertThrows(
+          ForbiddenException.class,
+          () -> chatMessageService.editMessage(ROOM_ID, MESSAGE_ID, user, "new text"));
+      assertEquals(0.0, messagesModified("edit"));
+
+      editStores();
+      chatMessageService.editMessage(ROOM_ID, MESSAGE_ID, user, "new text");
+
+      assertEquals(1.0, messagesModified("edit"));
+      assertEquals(0.0, messagesModified("delete"));
+    }
   }
 
   @Nested
@@ -1753,6 +1886,26 @@ class ChatMessageServiceImplTest {
           String.format("Message '%s' not found", MESSAGE_ID),
           () -> chatMessageService.deleteMessage(ROOM_ID, MESSAGE_ID, user));
       verifyNoInteractions(messageReceivedBroadcaster, eventDispatcher);
+    }
+
+    @Test
+    @DisplayName("A delete counts one deleted message; a rejected delete counts nothing")
+    void countsOnlyStoredDeletes() {
+      deleteRejected(DeleteStatus.NOT_ALLOWED);
+      assertThrows(
+          ForbiddenException.class,
+          () -> chatMessageService.deleteMessage(ROOM_ID, MESSAGE_ID, user));
+      assertEquals(0.0, messagesModified("delete"));
+
+      when(messageWriteRepository.deleteMessage(
+              MESSAGE_ID, ROOM_ID, USER_ID, Duration.ofMinutes(15)))
+          .thenReturn(
+              new DeleteResult(
+                  DeleteStatus.DELETED, MESSAGE_ID, newId(), deletedAt, createdAt, null));
+      chatMessageService.deleteMessage(ROOM_ID, MESSAGE_ID, user);
+
+      assertEquals(1.0, messagesModified("delete"));
+      assertEquals(0.0, messagesModified("edit"));
     }
   }
 
@@ -2094,6 +2247,30 @@ class ChatMessageServiceImplTest {
 
       verifyNoInteractions(messageReceivedBroadcaster, eventDispatcher, messageSentListener);
     }
+
+    @Test
+    @DisplayName("Reactions count add and change, never an unchanged one, and removals")
+    void reactionsAreCountedByOperation() {
+      targetExists(MESSAGE_ID);
+      setStores(MESSAGE_ID, "👍", SetKind.ADDED, null, OffsetDateTime.now());
+      chatMessageService.setReaction(ROOM_ID, MESSAGE_ID, user, "👍");
+      setStores(MESSAGE_ID, "❤️", SetKind.UPDATED, "👍", OffsetDateTime.now());
+      chatMessageService.setReaction(ROOM_ID, MESSAGE_ID, user, "❤️");
+      setStores(MESSAGE_ID, "❤️", SetKind.UNCHANGED, "❤️", OffsetDateTime.now());
+      chatMessageService.setReaction(ROOM_ID, MESSAGE_ID, user, "❤️");
+
+      assertEquals(1.0, reactions("add"));
+      assertEquals(1.0, reactions("change"));
+      assertEquals(0.0, reactions("remove"));
+
+      when(reactionRepository.remove(MESSAGE_ID, USER_ID))
+          .thenReturn(Optional.of(new Removed("❤️", OffsetDateTime.now(), null)));
+      chatMessageService.removeReaction(ROOM_ID, MESSAGE_ID, USER_ID);
+      when(reactionRepository.remove(MESSAGE_ID, USER_ID)).thenReturn(Optional.empty());
+      chatMessageService.removeReaction(ROOM_ID, MESSAGE_ID, USER_ID);
+
+      assertEquals(1.0, reactions("remove"));
+    }
   }
 
   @Nested
@@ -2357,6 +2534,22 @@ class ChatMessageServiceImplTest {
       assertThrows(ForbiddenException.class, this::forward);
 
       verifyNoInteractions(messageWriteRepository, storagesService);
+    }
+
+    @Test
+    @DisplayName("A forward counts one forwarded message; a rejected forward counts nothing")
+    void countsOnlyStoredForwards() {
+      whenForwarding().thenReturn(ForwardResult.rejected(ForwardStatus.NOT_MEMBER));
+      assertThrows(ForbiddenException.class, this::forward);
+      assertEquals(0.0, messagesSent("forwarded"));
+
+      whenForwarding()
+          .thenAnswer(
+              invocation -> forwarded(invocation.getArgument(4), invocation.getArgument(5), null));
+      forward();
+
+      assertEquals(1.0, messagesSent("forwarded"));
+      assertEquals(0.0, messagesSent("text"));
     }
   }
 
