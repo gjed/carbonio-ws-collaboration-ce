@@ -40,6 +40,7 @@ public class EventListener {
   private static final String VIDEO_SERVER_HEADER = "videoserver";
   private static final String VIDEO_SERVER_STARTED_HEADER = "videoserver-started";
   private static final String VIDEO_SERVER_SHUTDOWN_HEADER = "videoserver-shutdown";
+  private static final String RESYNC_HEADER = "resync";
   private static final int MAX_QUEUE_LENGTH = 10_000;
 
   private final Connection connection;
@@ -131,6 +132,8 @@ public class EventListener {
       Map<String, Object> headers = delivery.getProperties().getHeaders();
       Object videoServer = headers == null ? null : headers.get(VIDEO_SERVER_HEADER);
       if (videoServer != null) notifyVideoServerStatus(videoServer.toString(), headers);
+      else if (headers != null && headers.containsKey(RESYNC_HEADER))
+        videoServerMonitor.onEventsLost();
       else send(recipientsOf(headers), delivery.getBody());
     } catch (RuntimeException e) {
       ChatsLogger.warn("Event listener skipped an event it could not read", e);

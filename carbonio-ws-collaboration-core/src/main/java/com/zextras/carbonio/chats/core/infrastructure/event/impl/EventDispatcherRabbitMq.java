@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -38,6 +39,9 @@ public class EventDispatcherRabbitMq implements EventDispatcher {
   private static final String VIDEO_SERVER_HEADER = "videoserver";
   private static final String VIDEO_SERVER_STARTED_HEADER = "videoserver-started";
   private static final String VIDEO_SERVER_SHUTDOWN_HEADER = "videoserver-shutdown";
+  private static final String RESYNC_HEADER = "resync";
+  private static final BasicProperties RESYNC =
+      new BasicProperties.Builder().headers(Map.of(RESYNC_HEADER, true)).build();
   private static final int MAX_PENDING_EVENTS = 10_000;
   private static final int MAX_USERS_PER_MESSAGE = 1_000;
 
@@ -45,6 +49,7 @@ public class EventDispatcherRabbitMq implements EventDispatcher {
   private final Connection connection;
   private final AtomicReference<Channel> channel = new AtomicReference<>();
   private final AtomicLong dropped = new AtomicLong();
+  private final AtomicBoolean eventsLost = new AtomicBoolean();
   private final ThreadPoolExecutor publisher =
       new ThreadPoolExecutor(
           1,
@@ -83,6 +88,7 @@ public class EventDispatcherRabbitMq implements EventDispatcher {
           @Override
           public void handleRecovery(Recoverable recoverable) {
             ChatsLogger.info("Event dispatcher recovered the message broker connection");
+            publisher.execute(EventDispatcherRabbitMq.this::resyncIfEventsLost);
           }
 
           @Override
@@ -176,11 +182,25 @@ public class EventDispatcherRabbitMq implements EventDispatcher {
             channel().basicPublish(EXCHANGE, "", properties, body);
           } catch (Exception e) {
             drop("the broker refused it: " + e.getMessage());
+            return;
           }
+          resyncIfEventsLost();
         });
   }
 
+  // users on every instance may have missed a dropped event: their clients reload on resync
+  private void resyncIfEventsLost() {
+    if (!eventsLost.getAndSet(false)) return;
+    try {
+      channel().basicPublish(EXCHANGE, "", RESYNC, new byte[0]);
+      ChatsLogger.info("Events were dropped, asking every instance to resync its clients");
+    } catch (Exception e) {
+      eventsLost.set(true);
+    }
+  }
+
   private void drop(String reason) {
+    eventsLost.set(true);
     long count = dropped.incrementAndGet();
     if (count % 1_000 == 1)
       ChatsLogger.warn(String.format("Event dropped, %s (%d dropped so far)", reason, count));

@@ -181,6 +181,16 @@ class EventListenerTest {
   }
 
   @Test
+  void resync_reachesTheHealthMonitor_andNoSessionDirectly() throws Exception {
+    Session a1 = openSession("a1", USER_A, "1.6.2");
+
+    consumerCallback().handle("tag", delivery(Map.of("resync", true)));
+
+    verify(videoServerMonitor).onEventsLost();
+    verify(a1.getAsyncRemote(), never()).sendText(anyString());
+  }
+
+  @Test
   void delivery_listingSeveralUsers_reachesEveryLocalSessionOfEachOfThem() throws Exception {
     Session a1 = openSession("a1", USER_A, "1.6.2");
     Session b1 = openSession("b1", USER_B, "1.6.2");

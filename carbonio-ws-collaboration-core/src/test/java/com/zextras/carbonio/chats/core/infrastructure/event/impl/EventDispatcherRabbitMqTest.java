@@ -24,6 +24,7 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -31,6 +32,8 @@ import com.rabbitmq.client.AMQP.BasicProperties;
 import com.rabbitmq.client.BuiltinExchangeType;
 import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Connection;
+import com.rabbitmq.client.Recoverable;
+import com.rabbitmq.client.RecoveryListener;
 import com.zextras.carbonio.async.model.DomainEvent;
 import com.zextras.carbonio.async.model.EventType;
 import com.zextras.carbonio.async.model.Typing;
@@ -245,7 +248,15 @@ class EventDispatcherRabbitMqTest {
     }
 
     dispatcher.stop();
-    verify(channel, times(1 + 10_000)).basicPublish(eq("wsc.events"), eq(""), any(), any());
+    verify(channel, times(1 + 10_000))
+        .basicPublish(
+            eq("wsc.events"),
+            eq(""),
+            argThat(props -> props.getHeaders().containsKey("users")),
+            any());
+    verify(channel)
+        .basicPublish(
+            eq("wsc.events"), eq(""), argThat(EventDispatcherRabbitMqTest::isResync), any());
     verify(channel, never())
         .basicPublish(
             anyString(),
@@ -264,7 +275,106 @@ class EventDispatcherRabbitMqTest {
     dispatcher.sendToUserExchange(USER_A, EVENT);
     dispatcher.sendToUserExchange(USER_B, EVENT);
 
+    verify(channel, timeout(1000))
+        .basicPublish(
+            eq("wsc.events"),
+            eq(""),
+            argThat(props -> List.of(USER_B).equals(props.getHeaders().get("users"))),
+            any());
+  }
+
+  @Test
+  void eventsDroppedByTheBroker_askEveryInstanceToResync_afterTheNextPublish() throws Exception {
+    doThrow(new IOException("broker gone"))
+        .doNothing()
+        .when(channel)
+        .basicPublish(anyString(), anyString(), any(), any());
+
+    dispatcher.sendToUserExchange(USER_A, EVENT);
+    dispatcher.sendToUserExchange(USER_B, EVENT);
+
+    List<BasicProperties> published = published(3);
+    assertEquals(List.of(USER_B), published.get(1).getHeaders().get("users"));
+    assertEquals(Map.of("resync", true), published.get(2).getHeaders());
+  }
+
+  @Test
+  void noEventDropped_asksNoResync() throws Exception {
+    dispatcher.sendToUserExchange(USER_A, EVENT);
+    dispatcher.sendToUserExchange(USER_B, EVENT);
+    dispatcher.stop();
+
     published(2);
+    verify(channel, never())
+        .basicPublish(
+            anyString(), anyString(), argThat(EventDispatcherRabbitMqTest::isResync), any());
+  }
+
+  @Test
+  void resyncRefusedByTheBroker_isAskedAgainAfterTheNextPublish() throws Exception {
+    doThrow(new IOException("broker gone"))
+        .doNothing()
+        .when(channel)
+        .basicPublish(anyString(), anyString(), any(), any());
+    doThrow(new IOException("broker gone again"))
+        .doNothing()
+        .when(channel)
+        .basicPublish(
+            anyString(), anyString(), argThat(EventDispatcherRabbitMqTest::isResync), any());
+
+    dispatcher.sendToUserExchange(USER_A, EVENT);
+    dispatcher.sendToUserExchange(USER_B, EVENT);
+    dispatcher.sendToUserExchange(USER_A, EVENT);
+    dispatcher.stop();
+
+    verify(channel, times(2))
+        .basicPublish(
+            anyString(), anyString(), argThat(EventDispatcherRabbitMqTest::isResync), any());
+  }
+
+  @Test
+  void brokerConnectionRecovered_afterDroppingEvents_asksEveryInstanceToResync() throws Exception {
+    Connection recoverable =
+        mock(Connection.class, withSettings().extraInterfaces(Recoverable.class));
+    when(recoverable.createChannel()).thenReturn(channel);
+    doThrow(new IOException("broker gone"))
+        .doNothing()
+        .when(channel)
+        .basicPublish(anyString(), anyString(), any(), any());
+    EventDispatcherRabbitMq recovering = new EventDispatcherRabbitMq(recoverable, objectMapper);
+    try {
+      recovering.sendToUserExchange(USER_A, EVENT);
+      verify(channel, timeout(1000)).basicPublish(anyString(), anyString(), any(), any());
+      ArgumentCaptor<RecoveryListener> recovery = ArgumentCaptor.forClass(RecoveryListener.class);
+      verify((Recoverable) recoverable).addRecoveryListener(recovery.capture());
+
+      recovery.getValue().handleRecovery((Recoverable) recoverable);
+
+      verify(channel, timeout(1000))
+          .basicPublish(
+              eq("wsc.events"), eq(""), argThat(EventDispatcherRabbitMqTest::isResync), any());
+    } finally {
+      recovering.stop();
+    }
+  }
+
+  @Test
+  void brokerConnectionRecovered_withoutDroppedEvents_asksNoResync() throws Exception {
+    Connection recoverable =
+        mock(Connection.class, withSettings().extraInterfaces(Recoverable.class));
+    when(recoverable.createChannel()).thenReturn(channel);
+    EventDispatcherRabbitMq recovering = new EventDispatcherRabbitMq(recoverable, objectMapper);
+    ArgumentCaptor<RecoveryListener> recovery = ArgumentCaptor.forClass(RecoveryListener.class);
+    verify((Recoverable) recoverable).addRecoveryListener(recovery.capture());
+
+    recovery.getValue().handleRecovery((Recoverable) recoverable);
+    recovering.stop();
+
+    verify(channel, never()).basicPublish(anyString(), anyString(), any(), any());
+  }
+
+  private static boolean isResync(BasicProperties props) {
+    return props != null && Map.of("resync", true).equals(props.getHeaders());
   }
 
   @Test

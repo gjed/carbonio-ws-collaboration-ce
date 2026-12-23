@@ -199,6 +199,27 @@ class VideoServerMonitorTest {
   }
 
   @Test
+  void eventsLostByAnInstance_whileMeetingMediaIsAllowed_broadcastsRestoredAgain() {
+    monitor.onHeartbeat("janus");
+
+    monitor.onEventsLost();
+
+    assertDoesNotThrow(() -> monitor.checkAvailability());
+    assertEquals(List.of(RESTORED, RESTORED), broadcastTypes());
+  }
+
+  @Test
+  void eventsLostByAnInstance_whileMeetingMediaIsRefused_broadcastsNothing() {
+    monitor.onHeartbeat("janus");
+    monitor.onBrokerLost();
+
+    monitor.onEventsLost();
+
+    assertThrows(VideoServerException.class, () -> monitor.checkAvailability());
+    assertEquals(List.of(RESTORED, DISCONNECTED), broadcastTypes());
+  }
+
+  @Test
   void brokerBack_keepsMeetingMediaRefused_untilTheNextHeartbeat() {
     monitor.onHeartbeat("janus");
     monitor.onBrokerLost();

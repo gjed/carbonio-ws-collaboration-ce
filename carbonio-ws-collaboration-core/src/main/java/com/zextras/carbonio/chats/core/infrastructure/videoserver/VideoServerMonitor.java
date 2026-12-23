@@ -121,6 +121,11 @@ public class VideoServerMonitor {
     brokerConnected = true;
   }
 
+  // clients reload on Restored; while media is refused here they get it when it comes back
+  public synchronized void onEventsLost() {
+    if (available) send(availabilityEvent(), sessions::broadcast);
+  }
+
   public synchronized void checkAvailability() {
     if (!available) {
       throw new VideoServerException("Video server events are not reaching this instance");
