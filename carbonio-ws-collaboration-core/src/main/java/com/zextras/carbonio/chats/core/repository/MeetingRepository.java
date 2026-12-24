@@ -30,5 +30,13 @@ public interface MeetingRepository {
    */
   Optional<Meeting> markStarted(Meeting meeting);
 
+  /**
+   * Deactivates the {@link Meeting} clearing its start time, only if it is currently active
+   *
+   * @param meeting {@link Meeting} to stop
+   * @return true if this call ended the session, false if the meeting was already inactive
+   */
+  boolean markStopped(Meeting meeting);
+
   void delete(Meeting meeting);
 }

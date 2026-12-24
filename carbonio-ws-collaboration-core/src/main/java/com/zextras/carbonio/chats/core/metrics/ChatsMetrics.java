@@ -13,7 +13,10 @@ import com.zextras.carbonio.chats.core.infrastructure.websocket.EventWebSocketSe
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import java.time.Duration;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -29,6 +32,7 @@ public class ChatsMetrics {
       "carbonio.wsc.attachments.uploaded.bytes";
   private static final String ATTACHMENTS_DOWNLOADED = "carbonio.wsc.attachments.downloaded";
   private static final String MEETINGS_STARTED = "carbonio.wsc.meetings.started";
+  private static final String MEETINGS_DURATION = "carbonio.wsc.meetings.duration";
   private static final String PARTICIPANTS_JOINED = "carbonio.wsc.meetings.participants.joined";
   private static final String WEBSOCKET_SESSIONS = "carbonio.wsc.websocket.sessions";
   private static final String WEBSOCKET_USERS = "carbonio.wsc.websocket.users";
@@ -43,6 +47,7 @@ public class ChatsMetrics {
   private final Counter attachmentsUploadedBytes;
   private final Counter attachmentsDownloaded;
   private final Map<MeetingType, Counter> meetingsStarted;
+  private final Map<MeetingType, Map<Boolean, Timer>> meetingsDuration;
   private final Map<UserType, Counter> participantsJoined;
 
   @Inject
@@ -93,6 +98,23 @@ public class ChatsMetrics {
             MEETINGS_STARTED,
             "type",
             "Meetings activated; starting an already active meeting is not counted");
+    meetingsDuration = new EnumMap<>(MeetingType.class);
+    for (MeetingType type : MeetingType.values()) {
+      Map<Boolean, Timer> byRecorded = new HashMap<>();
+      for (boolean recorded : new boolean[] {false, true}) {
+        byRecorded.put(
+            recorded,
+            Timer.builder(MEETINGS_DURATION)
+                .description(
+                    "One sample per ended meeting session: count is the sessions ended, sum is the"
+                        + " total meeting time; recorded is true when at least one recording was"
+                        + " started during the session")
+                .tag("type", label(type))
+                .tag("recorded", Boolean.toString(recorded))
+                .register(registry));
+      }
+      meetingsDuration.put(type, byRecorded);
+    }
     participantsJoined =
         counters(
             registry,
@@ -138,6 +160,13 @@ public class ChatsMetrics {
 
   public void meetingStarted(MeetingType type) {
     meetingsStarted.get(type).increment();
+  }
+
+  public void meetingEnded(MeetingType type, boolean recorded, Duration duration) {
+    meetingsDuration
+        .get(type)
+        .get(recorded)
+        .record(duration.isNegative() ? Duration.ZERO : duration);
   }
 
   public void participantJoined(UserType userType) {

@@ -5,6 +5,7 @@
 package com.zextras.carbonio.chats.core.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -52,6 +53,7 @@ import com.zextras.carbonio.chats.model.MeetingTypeDto;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.ws.rs.core.Response.Status;
+import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -60,6 +62,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.*;
 
 @UnitTest
@@ -572,7 +575,6 @@ class MeetingServiceImplTest {
               .id(meetingId.toString())
               .active(false);
       when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
-      when(meetingRepository.update(updatedMeeting)).thenReturn(updatedMeeting);
       Room room =
           Room.create()
               .id(roomId.toString())
@@ -585,7 +587,7 @@ class MeetingServiceImplTest {
       when(roomRepository.getById(roomId.toString())).thenReturn(Optional.ofNullable(room));
       meetingService.stopMeeting(currentUser, meetingId);
       verify(meetingRepository, times(1)).getById(meetingId.toString());
-      verify(meetingRepository, times(1)).update(updatedMeeting);
+      verify(meetingRepository, times(1)).markStopped(meeting);
       verify(participantRepository, times(1)).clear(meetingId.toString());
       verify(videoServerService, times(0)).startMeeting(meetingId.toString());
       verify(videoServerService, times(1)).stopMeeting(meetingId.toString());
@@ -619,7 +621,6 @@ class MeetingServiceImplTest {
               .id(meetingId.toString())
               .active(false);
       when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
-      when(meetingRepository.update(updatedMeeting)).thenReturn(updatedMeeting);
       Room room =
           Room.create()
               .id(roomId.toString())
@@ -633,7 +634,7 @@ class MeetingServiceImplTest {
       when(roomRepository.getById(roomId.toString())).thenReturn(Optional.ofNullable(room));
       meetingService.stopMeeting(currentUser, meetingId);
       verify(meetingRepository, times(1)).getById(meetingId.toString());
-      verify(meetingRepository, times(1)).update(updatedMeeting);
+      verify(meetingRepository, times(1)).markStopped(meeting);
       verify(participantRepository, times(1)).clear(meetingId.toString());
       verify(videoServerService, times(0)).startMeeting(meetingId.toString());
       verify(videoServerService, times(1)).stopMeeting(meetingId.toString());
@@ -670,7 +671,6 @@ class MeetingServiceImplTest {
               .id(meetingId.toString())
               .active(false);
       when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
-      when(meetingRepository.update(updatedMeeting)).thenReturn(updatedMeeting);
       Room room =
           Room.create()
               .id(roomId.toString())
@@ -687,7 +687,7 @@ class MeetingServiceImplTest {
 
       meetingService.stopMeeting(currentUser, meetingId);
 
-      verify(meetingRepository, times(1)).update(updatedMeeting);
+      verify(meetingRepository, times(1)).markStopped(meeting);
       verify(videoServerService, times(1)).stopMeeting(meetingId.toString());
       org.mockito.ArgumentCaptor<SystemEvent> inserted =
           org.mockito.ArgumentCaptor.forClass(SystemEvent.class);
@@ -1594,6 +1594,234 @@ class MeetingServiceImplTest {
       verify(eventDispatcher, times(1)).sendToUserExchange(anyList(), stopped.capture());
       assertNull(stopped.getValue().getSystemEventId());
       assertNull(stopped.getValue().getDurationSec());
+    }
+  }
+
+  @Nested
+  @DisplayName("Meeting duration metric tests")
+  class MeetingDurationTests {
+
+    private final OffsetDateTime startedAt = OffsetDateTime.parse("2022-01-01T10:30:00Z");
+
+    private Timer timer(String type, String recorded) {
+      return meterRegistry
+          .get("carbonio.wsc.meetings.duration")
+          .tag("type", type)
+          .tag("recorded", recorded)
+          .timer();
+    }
+
+    private Meeting meeting(UUID meetingId, UUID roomId, boolean active, MeetingType type) {
+      return Meeting.create()
+          .id(meetingId.toString())
+          .roomId(roomId.toString())
+          .name("test")
+          .meetingType(type)
+          .startedAt(active ? startedAt : null)
+          .active(active);
+    }
+
+    private Room room(UUID meetingId, UUID roomId, RoomType type) {
+      Room room = Room.create().id(roomId.toString()).type(type).meetingId(meetingId.toString());
+      room.subscriptions(
+          List.of(
+              Subscription.create(room, user1Id.toString()).owner(true),
+              Subscription.create(room, user2Id.toString())));
+      return room;
+    }
+
+    private MeetingServiceImpl recordedService(boolean recorded) {
+      return new MeetingServiceImpl(
+          meetingRepository,
+          roomAccess,
+          roomRepository,
+          membersService,
+          participantRepository,
+          videoServerService,
+          eventDispatcher,
+          chatMessageService,
+          JsonMapper.builder().addModule(new JavaTimeModule()).build(),
+          clock,
+          chatsMetrics) {
+        @Override
+        protected boolean wasRecorded(Meeting meeting, OffsetDateTime sessionStartedAt) {
+          return recorded && startedAt.equals(sessionStartedAt);
+        }
+      };
+    }
+
+    @Test
+    @DisplayName("Stopping an active meeting records one sample of now minus startedAt")
+    void stopMeeting_recordsDuration() {
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting meeting = meeting(meetingId, roomId, true, MeetingType.PERMANENT);
+      when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
+      when(meetingRepository.markStopped(meeting)).thenReturn(true);
+      when(roomRepository.getById(roomId.toString()))
+          .thenReturn(Optional.of(room(meetingId, roomId, RoomType.GROUP)));
+
+      Meeting stopped = meetingService.stopMeeting(UserPrincipal.create(user1Id), meetingId);
+
+      Timer recorded = timer("permanent", "false");
+      assertEquals(1, recorded.count());
+      assertEquals(1800.0, recorded.totalTime(TimeUnit.SECONDS));
+      assertEquals(0, timer("permanent", "true").count());
+      assertEquals(0, timer("scheduled", "false").count());
+      assertFalse(stopped.getActive());
+      assertNull(stopped.getStartedAt());
+      verify(meetingRepository, never()).update(any(Meeting.class));
+    }
+
+    @Test
+    @DisplayName("The recorded tag comes from the wasRecorded hook")
+    void stopMeeting_recordedTrue() {
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting meeting = meeting(meetingId, roomId, true, MeetingType.SCHEDULED);
+      when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
+      when(meetingRepository.markStopped(meeting)).thenReturn(true);
+      when(roomRepository.getById(roomId.toString()))
+          .thenReturn(Optional.of(room(meetingId, roomId, RoomType.GROUP)));
+
+      recordedService(true).stopMeeting(UserPrincipal.create(user1Id), meetingId);
+
+      assertEquals(1, timer("scheduled", "true").count());
+      assertEquals(0, timer("scheduled", "false").count());
+    }
+
+    @Test
+    @DisplayName("A stop that lost the race records nothing")
+    void stopMeeting_lostRace() {
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting meeting = meeting(meetingId, roomId, true, MeetingType.PERMANENT);
+      when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
+      when(meetingRepository.markStopped(meeting)).thenReturn(false);
+      when(roomRepository.getById(roomId.toString()))
+          .thenReturn(Optional.of(room(meetingId, roomId, RoomType.GROUP)));
+
+      meetingService.stopMeeting(UserPrincipal.create(user1Id), meetingId);
+
+      assertEquals(0, timer("permanent", "false").count());
+    }
+
+    @Test
+    @DisplayName("Two stops of the same session record one sample")
+    void stopMeeting_twiceRecordsOnce() {
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting first = meeting(meetingId, roomId, true, MeetingType.PERMANENT);
+      Meeting second = meeting(meetingId, roomId, true, MeetingType.PERMANENT);
+      when(meetingRepository.getById(meetingId.toString()))
+          .thenReturn(Optional.of(first), Optional.of(second));
+      when(meetingRepository.markStopped(any(Meeting.class))).thenReturn(true, false);
+      when(roomRepository.getById(roomId.toString()))
+          .thenReturn(Optional.of(room(meetingId, roomId, RoomType.GROUP)));
+
+      meetingService.stopMeeting(UserPrincipal.create(user1Id), meetingId);
+      meetingService.stopMeeting(UserPrincipal.create(user2Id), meetingId);
+
+      assertEquals(1, timer("permanent", "false").count());
+    }
+
+    @Test
+    @DisplayName("Stopping an already inactive meeting records nothing")
+    void stopMeeting_inactiveRecordsNothing() {
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting meeting = meeting(meetingId, roomId, false, MeetingType.PERMANENT);
+      when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
+      when(roomRepository.getById(roomId.toString()))
+          .thenReturn(Optional.of(room(meetingId, roomId, RoomType.GROUP)));
+
+      meetingService.stopMeeting(UserPrincipal.create(user1Id), meetingId);
+
+      assertEquals(0, timer("permanent", "false").count());
+    }
+
+    @Test
+    @DisplayName("Declining a one-to-one meeting with one participant ends the session")
+    void declineMeeting_recordsDuration() {
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting meeting = meeting(meetingId, roomId, true, MeetingType.PERMANENT);
+      meeting.participants(
+          List.of(
+              ParticipantBuilder.create(meeting, user1Id.toString())
+                  .queueId(UUID.randomUUID())
+                  .build()));
+      Room room = room(meetingId, roomId, RoomType.ONE_TO_ONE);
+      UserPrincipal decliner = UserPrincipal.create(user2Id).name("alice");
+      when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
+      when(roomAccess.loadForMember(roomId, decliner)).thenReturn(room);
+      when(meetingRepository.markStopped(meeting)).thenReturn(true);
+
+      meetingService.declineMeeting(meetingId, decliner);
+
+      assertEquals(1, timer("permanent", "false").count());
+      assertEquals(1800.0, timer("permanent", "false").totalTime(TimeUnit.SECONDS));
+    }
+
+    @Test
+    @DisplayName("Deleting an active meeting ends the session before the row is deleted")
+    void deleteMeeting_activeRecordsDuration() {
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting meeting = meeting(meetingId, roomId, true, MeetingType.PERMANENT);
+      Room room = room(meetingId, roomId, RoomType.GROUP);
+      when(meetingRepository.markStopped(meeting)).thenReturn(true);
+
+      recordedService(true).deleteMeeting(user1Id.toString(), meeting, room);
+
+      assertEquals(1, timer("permanent", "true").count());
+      assertEquals(1800.0, timer("permanent", "true").totalTime(TimeUnit.SECONDS));
+      org.mockito.InOrder order = org.mockito.Mockito.inOrder(meetingRepository);
+      order.verify(meetingRepository).markStopped(meeting);
+      order.verify(meetingRepository).delete(meeting);
+    }
+
+    @Test
+    @DisplayName("Releasing the resources of an active meeting records one sample")
+    void releaseMeetingResources_activeRecordsDuration() {
+      UUID meetingId = UUID.randomUUID();
+      Meeting meeting = meeting(meetingId, UUID.randomUUID(), true, MeetingType.SCHEDULED);
+      when(meetingRepository.markStopped(meeting)).thenReturn(true);
+
+      meetingService.releaseMeetingResources(user1Id.toString(), meeting);
+
+      assertEquals(1, timer("scheduled", "false").count());
+    }
+
+    @Test
+    @DisplayName("Deleting an inactive meeting records nothing and does not touch the row state")
+    void deleteMeeting_inactiveRecordsNothing() {
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting meeting = meeting(meetingId, roomId, false, MeetingType.PERMANENT);
+
+      meetingService.deleteMeeting(
+          user1Id.toString(), meeting, room(meetingId, roomId, RoomType.GROUP));
+
+      verify(meetingRepository, never()).markStopped(any(Meeting.class));
+      assertEquals(0, timer("permanent", "false").count());
+      assertEquals(0, timer("permanent", "true").count());
+    }
+
+    @Test
+    @DisplayName("A session without a start time records nothing")
+    void stopMeeting_nullStartedAtRecordsNothing() {
+      UUID meetingId = UUID.randomUUID();
+      UUID roomId = UUID.randomUUID();
+      Meeting meeting = meeting(meetingId, roomId, true, MeetingType.PERMANENT).startedAt(null);
+      when(meetingRepository.getById(meetingId.toString())).thenReturn(Optional.of(meeting));
+      when(meetingRepository.markStopped(meeting)).thenReturn(true);
+      when(roomRepository.getById(roomId.toString()))
+          .thenReturn(Optional.of(room(meetingId, roomId, RoomType.GROUP)));
+
+      meetingService.stopMeeting(UserPrincipal.create(user1Id), meetingId);
+
+      assertEquals(0, timer("permanent", "false").count());
     }
   }
 }

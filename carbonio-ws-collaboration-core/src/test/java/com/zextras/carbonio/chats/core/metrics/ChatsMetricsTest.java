@@ -16,7 +16,10 @@ import com.zextras.carbonio.chats.core.data.type.UserType;
 import com.zextras.carbonio.chats.core.infrastructure.websocket.EventWebSocketSessions;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -56,6 +59,18 @@ class ChatsMetricsTest {
     }
     for (MeetingType type : MeetingType.values()) {
       assertEquals(0.0, count("carbonio.wsc.meetings.started", "type", ChatsMetrics.label(type)));
+    }
+    for (MeetingType type : MeetingType.values()) {
+      for (String recorded : new String[] {"true", "false"}) {
+        assertEquals(
+            0L,
+            registry
+                .get("carbonio.wsc.meetings.duration")
+                .tag("type", ChatsMetrics.label(type))
+                .tag("recorded", recorded)
+                .timer()
+                .count());
+      }
     }
     for (UserType type : UserType.values()) {
       assertEquals(
@@ -172,5 +187,36 @@ class ChatsMetricsTest {
   @Test
   void noUnexpectedExceptionSeriesExistsBeforeTheFirstOccurrence() {
     assertEquals(0, registry.find("carbonio.unexpected.exceptions").counters().size());
+  }
+
+  @Test
+  void meetingEndedRecordsOnlyItsOwnSeriesAndClampsNegativeDurations() {
+    metrics.meetingEnded(MeetingType.SCHEDULED, true, Duration.ofSeconds(90));
+    metrics.meetingEnded(MeetingType.SCHEDULED, true, Duration.ofSeconds(-5));
+
+    Timer timer =
+        registry
+            .get("carbonio.wsc.meetings.duration")
+            .tag("type", "scheduled")
+            .tag("recorded", "true")
+            .timer();
+    assertEquals(2, timer.count());
+    assertEquals(90.0, timer.totalTime(TimeUnit.SECONDS));
+    assertEquals(
+        0L,
+        registry
+            .get("carbonio.wsc.meetings.duration")
+            .tag("type", "scheduled")
+            .tag("recorded", "false")
+            .timer()
+            .count());
+    assertEquals(
+        0L,
+        registry
+            .get("carbonio.wsc.meetings.duration")
+            .tag("type", "permanent")
+            .tag("recorded", "true")
+            .timer()
+            .count());
   }
 }

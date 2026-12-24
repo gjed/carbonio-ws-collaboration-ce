@@ -5,6 +5,7 @@
 package com.zextras.carbonio.chats.it.repository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -209,5 +210,15 @@ class TimedWritesIT {
     assertTrue(meetingRepository.markStarted(stale).isEmpty());
     assertTrue(stale.getActive());
     assertEquals(startedAt.toInstant(), stale.getStartedAt().toInstant());
+
+    Meeting active = meetingRepository.getById(meetingId.toString()).orElseThrow();
+    assertTrue(meetingRepository.markStopped(active));
+    assertNull(
+        time("SELECT started_at AS t FROM chats.meeting WHERE id = ?", meetingId.toString()));
+    Meeting stopped = meetingRepository.getById(meetingId.toString()).orElseThrow();
+    assertFalse(stopped.getActive());
+    assertNull(stopped.getStartedAt());
+    assertFalse(meetingRepository.markStopped(active));
+    assertFalse(meetingRepository.markStopped(stopped));
   }
 }

@@ -239,11 +239,22 @@ public class MeetingServiceImpl implements MeetingService {
   }
 
   private Meeting deactivateMeeting(String userId, Meeting meeting) {
+    OffsetDateTime startedAt = meeting.getStartedAt();
     beforeMeetingStopped(userId, meeting);
     videoServerService.stopMeeting(meeting.getId());
     participantRepository.clear(meeting.getId());
+    endSession(meeting, startedAt);
     meeting.active(false).participants(List.of()).startedAt(null);
-    return meetingRepository.update(meeting);
+    return meeting;
+  }
+
+  private void endSession(Meeting meeting, OffsetDateTime startedAt) {
+    if (meetingRepository.markStopped(meeting) && startedAt != null) {
+      chatsMetrics.meetingEnded(
+          meeting.getMeetingType(),
+          wasRecorded(meeting, startedAt),
+          Duration.between(startedAt, OffsetDateTime.now(clock)));
+    }
   }
 
   private void notifyMeetingStarted(UserPrincipal user, Room room, Meeting updatedMeeting) {
@@ -402,8 +413,12 @@ public class MeetingServiceImpl implements MeetingService {
 
   @Override
   public void releaseMeetingResources(String userId, Meeting meeting) {
+    OffsetDateTime startedAt = meeting.getStartedAt();
     beforeMeetingStopped(userId, meeting);
     videoServerService.stopMeeting(meeting.getId());
+    if (Boolean.TRUE.equals(meeting.getActive())) {
+      endSession(meeting, startedAt);
+    }
   }
 
   @Override
@@ -423,6 +438,10 @@ public class MeetingServiceImpl implements MeetingService {
   }
 
   protected void beforeMeetingStopped(String userId, Meeting meeting) {}
+
+  protected boolean wasRecorded(Meeting meeting, OffsetDateTime sessionStartedAt) {
+    return false;
+  }
 
   protected List<String> meetingStoppedExtraReceivers(Meeting meeting) {
     return List.of();

@@ -73,6 +73,18 @@ public class EbeanMeetingRepository implements MeetingRepository {
   }
 
   @Override
+  public boolean markStopped(Meeting meeting) {
+    return db.update(Meeting.class)
+            .set("active", false)
+            .setRaw("startedAt = null")
+            .where()
+            .idEq(meeting.getId())
+            .eq("active", true)
+            .update()
+        == 1;
+  }
+
+  @Override
   public void delete(Meeting meeting) {
     db.delete(meeting);
   }
