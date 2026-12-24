@@ -76,8 +76,10 @@ consul reload
 carbonio-ws-collaboration-configs
 carbonio-ws-collaboration-configs-cleanup
 
-systemctl restart carbonio-ws-collaboration.service
+# The service reaches its database through the sidecar and, being Type=notify,
+# blocks the restart until it is ready: bring the sidecar up first.
 systemctl restart carbonio-ws-collaboration-sidecar.service
+systemctl restart carbonio-ws-collaboration.service
 
 # Remove the tokens leaked by previous setups (needs the bootstrap token)
 service-discover service-token prune-legacy --service carbonio-ws-collaboration --policy "${POLICY_NAME}"
