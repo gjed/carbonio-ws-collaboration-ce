@@ -103,7 +103,7 @@ public class AttachmentsApiIT {
       assertEquals(Status.OK.getStatusCode(), response.getStatus());
       assertArrayEquals(fileMock.getFileBytes(), response.getOutput());
       assertEquals(
-          String.format("inline; filename=\"%s\"", fileMock.getName()),
+          String.format("inline; filename=\"%1$s\"; filename*=UTF-8''%1$s", fileMock.getName()),
           response.getOutputHeaders().get("Content-Disposition").get(0));
       assertEquals(
           fileMock.getMimeType(),
@@ -125,7 +125,7 @@ public class AttachmentsApiIT {
       assertEquals(Status.OK.getStatusCode(), response.getStatus());
       assertArrayEquals(fileMock.getFileBytes(), response.getOutput());
       assertEquals(
-          String.format("inline; filename=\"%s\"", fileMock.getName()),
+          String.format("inline; filename=\"%1$s\"; filename*=UTF-8''%1$s", fileMock.getName()),
           response.getOutputHeaders().get("Content-Disposition").get(0));
       assertEquals(
           fileMock.getMimeType(),
@@ -147,7 +147,7 @@ public class AttachmentsApiIT {
       assertEquals(Status.OK.getStatusCode(), response.getStatus());
       assertArrayEquals(fileMock.getFileBytes(), response.getOutput());
       assertEquals(
-          String.format("inline; filename=\"%s\"", fileMock.getName()),
+          String.format("inline; filename=\"%1$s\"; filename*=UTF-8''%1$s", fileMock.getName()),
           response.getOutputHeaders().get("Content-Disposition").get(0));
       assertEquals(
           fileMock.getMimeType(),
@@ -169,7 +169,7 @@ public class AttachmentsApiIT {
       assertEquals(Status.OK.getStatusCode(), response.getStatus());
       assertArrayEquals(fileMock.getFileBytes(), response.getOutput());
       assertEquals(
-          String.format("inline; filename=\"%s\"", fileMock.getName()),
+          String.format("inline; filename=\"%1$s\"; filename*=UTF-8''%1$s", fileMock.getName()),
           response.getOutputHeaders().get("Content-Disposition").get(0));
       assertEquals(
           fileMock.getMimeType(),
@@ -192,12 +192,38 @@ public class AttachmentsApiIT {
       assertEquals(Status.OK.getStatusCode(), response.getStatus());
       assertArrayEquals(fileMock.getFileBytes(), response.getOutput());
       assertEquals(
-          String.format("inline; filename=\"%s\"", fileMock.getName()),
+          String.format("inline; filename=\"%1$s\"; filename*=UTF-8''%1$s", fileMock.getName()),
           response.getOutputHeaders().get("Content-Disposition").get(0));
       assertEquals(
           fileMock.getMimeType(),
           response.getOutputHeaders().get("Content-Type").get(0).toString());
       assertEquals(fileMock.getSize(), response.getOutputHeaders().get("Content-Length").get(0));
+    }
+
+    @Test
+    @DisplayName("A non-Latin file name is sent as an ASCII fallback plus the UTF-8 filename*")
+    void getAttachment_testNonLatinFileName() throws Exception {
+      FileMock fileMock = MockedFiles.get(MockedFileType.DOCUMENT_DOCX);
+      integrationTestUtils.generateAndSaveFileMetadata(
+          fileMock.getUUID(),
+          "फाराम न ७२ नगद धरौट जम्मा गरेको.docx",
+          fileMock.getMimeType(),
+          FileMetadataType.ATTACHMENT,
+          fileMock.getSize(),
+          user1Id,
+          roomId);
+      storageMockServer.mockDownload(fileMock, true);
+
+      MockHttpResponse response = dispatcher.get(url(fileMock.getId()), user1Token);
+
+      assertEquals(Status.OK.getStatusCode(), response.getStatus());
+      assertEquals(
+          "inline; filename=\"_____ _ __ ___ ____ _____ _____.docx\"; filename*=UTF-8''"
+              + "%E0%A4%AB%E0%A4%BE%E0%A4%B0%E0%A4%BE%E0%A4%AE%20%E0%A4%A8%20%E0%A5%AD%E0%A5%A8%20"
+              + "%E0%A4%A8%E0%A4%97%E0%A4%A6%20%E0%A4%A7%E0%A4%B0%E0%A5%8C%E0%A4%9F%20"
+              + "%E0%A4%9C%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%BE%20"
+              + "%E0%A4%97%E0%A4%B0%E0%A5%87%E0%A4%95%E0%A5%8B.docx",
+          response.getOutputHeaders().get("Content-Disposition").get(0));
     }
 
     @Test

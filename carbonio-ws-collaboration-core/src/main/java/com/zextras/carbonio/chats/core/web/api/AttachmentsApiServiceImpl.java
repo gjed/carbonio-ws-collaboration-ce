@@ -13,6 +13,7 @@ import com.zextras.carbonio.chats.core.exception.ForbiddenException;
 import com.zextras.carbonio.chats.core.exception.UnauthorizedException;
 import com.zextras.carbonio.chats.core.logging.annotation.TimedCall;
 import com.zextras.carbonio.chats.core.service.AttachmentService;
+import com.zextras.carbonio.chats.core.utils.ContentDispositionUtils;
 import com.zextras.carbonio.chats.core.web.api.mapper.AttachmentMapper;
 import com.zextras.carbonio.chats.core.web.security.UserPrincipal;
 import jakarta.ws.rs.core.Response;
@@ -50,7 +51,7 @@ public class AttachmentsApiServiceImpl implements AttachmentsApiService {
         .header("Content-Length", attachment.getMetadata().getOriginalSize())
         .header(
             "Content-Disposition",
-            String.format("inline; filename=\"%s\"", attachment.getMetadata().getName()))
+            ContentDispositionUtils.inline(attachment.getMetadata().getName()))
         .build();
   }
 

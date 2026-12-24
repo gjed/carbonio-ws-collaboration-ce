@@ -43,6 +43,7 @@ import com.zextras.carbonio.chats.core.service.MembersService;
 import com.zextras.carbonio.chats.core.service.RoomAccess;
 import com.zextras.carbonio.chats.core.service.RoomLifecycleService;
 import com.zextras.carbonio.chats.core.service.RoomService;
+import com.zextras.carbonio.chats.core.utils.ContentDispositionUtils;
 import com.zextras.carbonio.chats.core.utils.StringFormatUtils;
 import com.zextras.carbonio.chats.core.web.api.mapper.AttachmentMapper;
 import com.zextras.carbonio.chats.core.web.api.mapper.MeetingMapper;
@@ -303,7 +304,7 @@ public class RoomsApiServiceImpl implements RoomsApiService {
         .header("Content-Length", roomPicture.getMetadata().getOriginalSize())
         .header(
             "Content-Disposition",
-            String.format("inline; filename=\"%s\"", roomPicture.getMetadata().getName()))
+            ContentDispositionUtils.inline(roomPicture.getMetadata().getName()))
         .build();
   }
 

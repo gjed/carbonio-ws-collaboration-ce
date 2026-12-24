@@ -1671,7 +1671,7 @@ public class RoomsApiIT {
 
       assertArrayEquals(fileMock.getFileBytes(), response.getOutput());
       assertEquals(
-          String.format("inline; filename=\"%s\"", fileMock.getName()),
+          String.format("inline; filename=\"%1$s\"; filename*=UTF-8''%1$s", fileMock.getName()),
           response.getOutputHeaders().get("Content-Disposition").get(0));
       assertEquals(
           fileMock.getMimeType(),

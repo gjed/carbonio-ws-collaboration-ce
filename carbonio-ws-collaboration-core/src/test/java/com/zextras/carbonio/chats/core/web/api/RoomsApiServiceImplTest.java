@@ -1112,6 +1112,7 @@ class RoomsApiServiceImplTest {
       FileMetadata fileMetadata = mock(FileMetadata.class);
       when(contentAndMetadata.getMetadata()).thenReturn(fileMetadata);
       when(fileMetadata.getMimeType()).thenReturn("image/jpeg");
+      when(fileMetadata.getName()).thenReturn("picture.jpg");
       when(roomService.getRoomPicture(roomId, user1)).thenReturn(contentAndMetadata);
 
       Response response = roomsApiService.getRoomPicture(roomId, securityContext);
@@ -1129,6 +1130,7 @@ class RoomsApiServiceImplTest {
       FileMetadata fileMetadata = mock(FileMetadata.class);
       when(contentAndMetadata.getMetadata()).thenReturn(fileMetadata);
       when(fileMetadata.getMimeType()).thenReturn("image/jpeg");
+      when(fileMetadata.getName()).thenReturn("picture.jpg");
       when(roomService.getRoomPicture(roomId, guest)).thenReturn(contentAndMetadata);
 
       Response response = roomsApiService.getRoomPicture(roomId, securityContext);
