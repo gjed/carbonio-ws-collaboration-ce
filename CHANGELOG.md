@@ -1,3 +1,22 @@
+## [1.16.8](https://github.com/zextras/carbonio-ws-collaboration-ce/compare/v1.16.7...v1.16.8) (2026-12-22)
+
+## [1.16.7](https://github.com/zextras/carbonio-ws-collaboration-ce/compare/v1.16.6...v1.16.7) (2026-12-22)
+
+## [1.16.6](https://github.com/zextras/carbonio-ws-collaboration-ce/compare/v1.16.5...v1.16.6) (2026-12-21)
+
+### Bug Fixes
+
+* **setup:** [CO-5090] restart the sidecar before the service ([b62a8e6](https://github.com/zextras/carbonio-ws-collaboration-ce/commit/b62a8e60cf19096ac7d7b06ff6cf9ffc4df75d3b))
+
+## [1.16.5](https://github.com/zextras/carbonio-ws-collaboration-ce/compare/v1.16.4...v1.16.5) (2026-12-20)
+
+## [1.16.4](https://github.com/zextras/carbonio-ws-collaboration-ce/compare/v1.16.3...v1.16.4) (2026-12-15)
+
+### Bug Fixes
+
+* **deps:** update all minor updates ([#347](https://github.com/zextras/carbonio-ws-collaboration-ce/issues/347)) ([f092bc1](https://github.com/zextras/carbonio-ws-collaboration-ce/commit/f092bc110b846d5786702c0c952102cef36a97dd))
+* **deps:** update all patch updates ([#346](https://github.com/zextras/carbonio-ws-collaboration-ce/issues/346)) ([3b885b1](https://github.com/zextras/carbonio-ws-collaboration-ce/commit/3b885b1dba69ad7ff5bc7c7594bcb52746bf52eb))
+
 ## [1.16.3](https://github.com/zextras/carbonio-ws-collaboration-ce/compare/v1.16.2...v1.16.3) (2026-12-10)
 
 ## [1.16.2](https://github.com/zextras/carbonio-ws-collaboration-ce/compare/v1.16.1...v1.16.2) (2026-12-02)
