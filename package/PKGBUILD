@@ -1,6 +1,6 @@
 pkgname="carbonio-ws-collaboration-ce"
 pkgver="1.16.8"
-pkgrel="1"
+pkgrel="2"
 pkgdesc="Workstream Collaboration for Carbonio CE"
 maintainer="Zextras <packages@zextras.com>"
 arch=('x86_64')
